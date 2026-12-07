@@ -1,6 +1,16 @@
 export type Tone = 'neutral' | 'formal' | 'casual' | 'confident' | 'friendly';
 
-export type WritingStyle = 'general' | 'email' | 'academic' | 'message' | 'professional';
+export type WritingStyle =
+  | 'academic'
+  | 'business'
+  | 'casual'
+  | 'simple'
+  | 'creative'
+  | 'journalistic'
+  | 'technical'
+  | 'conversational';
+
+export type StyleCategory = 'Professional' | 'Everyday' | 'Expressive';
 
 export type LengthPreference = 'keep' | 'shorten' | 'tighten';
 
@@ -41,4 +51,16 @@ export interface HistoryEntry {
   refined: string;
   controls: WritingControls;
   createdAt: string;
+}
+
+export interface StyleRule {
+  id: WritingStyle;
+  label: string;
+  category: StyleCategory;
+  description: string;
+  guidance: string[];
+  preview: string;
+  contractionPolicy: 'expand' | 'allow' | 'preserve';
+  vocabularyBias: 'plain' | 'balanced' | 'elevated' | 'precise' | 'expressive';
+  sentenceBias: 'tight' | 'balanced' | 'varied' | 'flowing';
 }

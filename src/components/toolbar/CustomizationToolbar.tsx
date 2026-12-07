@@ -10,6 +10,7 @@ import {
 } from '../../features/writing/constants.ts';
 import type { WritingControls } from '../../features/writing/types.ts';
 import { useWritingStore } from '../../store/useWritingStore.ts';
+import { StylePicker } from './StylePicker.tsx';
 import styles from './CustomizationToolbar.module.css';
 
 function isNonDefault(controls: WritingControls): boolean {
@@ -27,19 +28,14 @@ export function CustomizationToolbar() {
   const set = <K extends keyof WritingControls>(key: K, value: WritingControls[K]) => updateControl(key, value);
   const hasCustom = isNonDefault(controls);
 
-  const selectedStyle = STYLE_OPTIONS.find((o) => o.value === controls.style);
+  const selectedStyle = STYLE_OPTIONS.find((o) => o.id === controls.style);
   const selectedTone = TONE_OPTIONS.find((o) => o.value === controls.tone);
 
   return (
     <section className={styles.bar} aria-label="Writing controls">
       <div className={styles.rowTop}>
         <div className={styles.primaryGroup}>
-          <div className={styles.pillField}>
-            <span className={styles.pillLabel}>Style</span>
-            <select className={styles.pillSelect} value={controls.style} onChange={(e) => set('style', e.target.value as WritingControls['style'])} aria-label="Writing style">
-              {STYLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </div>
+          <StylePicker value={controls.style} onChange={(value) => set('style', value)} />
 
           <div className={styles.pillField}>
             <span className={styles.pillLabel}>Tone</span>
