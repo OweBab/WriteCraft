@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "server": "npm --prefix server run dev",
+    "server:start": "npm --prefix server run start",
+    "server:check": "npm --prefix server run check"
   },
   "dependencies": {
     "react": "^19.3.1",
