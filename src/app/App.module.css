@@ -100,13 +100,6 @@
   max-width: 700px;
 }
 
-.workspace {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 40px;
-  align-items: start;
-}
-
 .footer {
   padding: var(--space-7) 0 4px;
   margin-top: var(--space-6);
@@ -119,12 +112,7 @@
   margin: 0;
 }
 
-@media (max-width: 1120px) {
-  .workspace {
-    grid-template-columns: 1fr;
-    gap: var(--space-7);
-  }
-}
+/* responsive handled in components */
 
 @media (max-width: 700px) {
   .app {

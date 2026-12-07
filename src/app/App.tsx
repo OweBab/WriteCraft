@@ -58,10 +58,8 @@ export function App() {
           </p>
         </section>
 
-        <div className={styles.workspace}>
-          <CustomizationToolbar />
-          <EditorWorkspace />
-        </div>
+        <CustomizationToolbar />
+        <EditorWorkspace />
       </main>
 
       <footer className={styles.footer}>

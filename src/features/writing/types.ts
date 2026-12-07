@@ -1,16 +1,22 @@
 export type Tone = 'neutral' | 'formal' | 'casual' | 'confident' | 'friendly';
 
-export type Intent = 'general' | 'email' | 'academic' | 'message' | 'professional';
+export type WritingStyle = 'general' | 'email' | 'academic' | 'message' | 'professional';
 
 export type LengthPreference = 'keep' | 'shorten' | 'tighten';
 
-export type Formality = 'auto' | 'more' | 'less';
+export type Vocabulary = 'simple' | 'balanced' | 'advanced';
+
+export type SentenceStructure = 'keep' | 'shorter' | 'varied';
+
+export type Intensity = 'light' | 'balanced' | 'strong';
 
 export interface WritingControls {
+  style: WritingStyle;
   tone: Tone;
-  intent: Intent;
+  vocabulary: Vocabulary;
+  sentenceStructure: SentenceStructure;
   length: LengthPreference;
-  formality: Formality;
+  intensity: Intensity;
   removeFillers: boolean;
   fixSpacing: boolean;
   adjustContractions: boolean;
