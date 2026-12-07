@@ -1,0 +1,18 @@
+.panel { border-top: 1px solid var(--border); padding-top: 22px; min-width: 0; }
+.grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 20px; }
+.compareBar { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.compareNote { font-size: 0.84rem; color: var(--text-muted); margin: 0; }
+.copyBtn {
+  padding: 6px 8px; border: none; background: transparent; color: var(--text-muted);
+  font-size: 0.82rem; cursor: pointer; border-radius: 6px;
+}
+.copyBtn:hover { color: var(--text); background: var(--bg-elevated-2); }
+.notes { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+.notesHead { margin-bottom: 14px; }
+.notesTitle { font-size: 1.1rem; font-weight: 600; margin: 0 0 4px; color: var(--text); }
+.notesSub { font-size: 0.84rem; color: var(--text-soft); margin: 0; }
+.muted { font-size: 0.86rem; color: var(--text-soft); margin: 0; }
+.noteList { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.noteItem { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; }
+.noteItem:last-child { border-bottom: none; }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }

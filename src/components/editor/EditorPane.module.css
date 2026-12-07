@@ -1,0 +1,14 @@
+.col { min-width: 0; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.right { display: flex; align-items: center; gap: 10px; }
+.meta { font-size: 0.8rem; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.textarea {
+  width: 100%; min-height: 520px; resize: vertical; padding: 18px;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--bg-input);
+  color: var(--text); font-size: 1rem; line-height: 1.8;
+  font-family: Georgia, "Times New Roman", serif;
+}
+.textarea:hover { border-color: var(--border-light); }
+.textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+@media (max-width: 1100px) { .textarea { min-height: 320px; } }

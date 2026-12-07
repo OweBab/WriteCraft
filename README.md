@@ -1,34 +1,61 @@
 # WriteCraft
 
-WriteCraft is a local-first writing workspace for refining your own text. It follows a simple idea: you bring the meaning, and the tool helps with expression.
+WriteCraft is a customizable AI writing assistant foundation built around a simple principle: **you bring the meaning; the tool helps with expression**.
 
-This v1 establishes the Step 1 foundation for a customizable AI writing assistant: a dual-pane workspace, style/tone controls, lexical controls, and a non-destructive comparison workflow.
+This repository now contains the **Step 2 frontend scaffold** (React + Vite + TypeScript) for the product.
 
-## Core principles
+## Product direction (Step 1)
 
-- **User-led writing** – The draft comes from you. The tool does not generate new ideas or claims.
-- **No hallucinated facts** – The current engine uses deterministic, rule-based edits only (cleanup, filler removal, contraction/formality adjustments, and simple tone hints).
-- **Non-destructive** – The original stays on the left. The refined version is generated on the right and can be copied, reverted, or swapped in only when you choose.
+- Dual-pane, non-conversational writing workspace (Original / Refined)
+- User-led rewriting (no prompt/chat black box)
+- Granular controls for tone, intent, length, and formality
+- Non-destructive comparison workflow
+- Strict constraint: **never hallucinate facts or introduce unsupported claims**
 
-## Features
+## Step 2 scaffold (this repo)
 
-- **Dual-pane editor** – Original and refined text side by side.
-- **Style & tone controls** – Tone, intent, length, and formality settings.
-- **Lexical/cleanup controls** – Filler phrase removal, spacing fixes, contraction adjustment, passive-voice hints.
-- **Checks & notes** – Basic review notes (long sentences, passive-voice hints, repeated sentence starts).
-- **Compare workflow** – Copy refined text, revert to last generated version, or use refined as original.
-- **Local-only** – Saved in your browser (LocalStorage). No upload.
-- **Offline-ready** – Manifest + service worker.
-- **Dark/light mode**.
+- **React + Vite + TypeScript** (strict TS settings)
+- Feature-domain structure:
+  - `src/components/editor` – editor panes/workspace
+  - `src/components/toolbar` – customization controls
+  - `src/features/writing` – domain types/constants
+  - `src/services/api` – transform service + env schema
+  - `src/store` – global Zustand store
+  - `src/styles` – design tokens + global styles
+- Global state initialized for text sync, control selection, transform loading/error state, and history stack
+- Local deterministic transform service (safe placeholder until a real AI provider is connected)
+- Minimal single-screen layout with responsive breakpoints
+- Env schema via `src/services/api/env.ts` and `.env.example`
 
-## Notes on this version
+## Getting started
 
-This is a foundation build (Step 1). It intentionally uses a local deterministic engine so it works immediately and respects the “no new facts / no hallucinations” constraint. A future version can plug in an AI provider behind the same controls while keeping the same non-destructive workflow.
+```bash
+npm install
+npm run dev
+```
 
-## Run locally
+## Scripts
 
-Open `index.html` in a modern browser.
+- `npm run dev` – start dev server
+- `npm run build` – typecheck + production build
+- `npm run preview` – preview production build
+- `npm run lint` – run oxlint
+- `npm run typecheck` – TypeScript project check
+
+## Environment
+
+Copy `.env.example` to `.env` if needed:
+
+```bash
+VITE_APP_NAME=WriteCraft
+VITE_API_BASE_URL=
+VITE_ENABLE_REMOTE_TRANSFORM=false
+```
+
+## Notes
+
+The current transform engine is intentionally deterministic and local so the app runs without credentials and preserves the core “no new facts” constraint. The service layer is structured so a remote AI provider can replace it later.
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+MIT (see [LICENSE](LICENSE)).
