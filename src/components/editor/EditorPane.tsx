@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import styles from './EditorPane.module.css';
 
 interface EditorPaneProps {
@@ -7,7 +8,7 @@ interface EditorPaneProps {
   placeholder: string;
   onChange: (value: string) => void;
   stats: string;
-  action?: React.ReactNode;
+  action?: ReactNode;
 }
 
 export function EditorPane({ id, label, value, placeholder, onChange, stats, action }: EditorPaneProps) {
