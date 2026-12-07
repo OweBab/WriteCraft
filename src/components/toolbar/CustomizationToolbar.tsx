@@ -17,6 +17,62 @@ function isNonDefault(controls: WritingControls): boolean {
   return JSON.stringify(controls) !== JSON.stringify(DEFAULT_CONTROLS);
 }
 
+type SliderOption<T extends string> = { value: T; label: string; description: string; tooltip: string };
+
+function SliderField<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  isCustom,
+}: {
+  label: string;
+  value: T;
+  options: readonly SliderOption<T>[];
+  onChange: (value: T) => void;
+  isCustom: boolean;
+}) {
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const current = (options[index] ?? options[0])!;
+
+  return (
+    <label className={styles.sliderField} title={current.tooltip}>
+      <div className={styles.sliderHead}>
+        <span className={styles.label}>
+          {label} {isCustom && <span className={styles.dot} />}
+        </span>
+        <span className={styles.sliderValue}>{current.label}</span>
+      </div>
+      <input
+        className={styles.range}
+        type="range"
+        min={0}
+        max={options.length - 1}
+        step={1}
+        value={index}
+        onChange={(e) => {
+          const next = options[Number(e.target.value)];
+          if (next) onChange(next.value);
+        }}
+        aria-label={label}
+      />
+      <div className={styles.detents} aria-hidden="true">
+        {options.map((o, i) => (
+          <span key={o.value} className={`${styles.detent} ${i === index ? styles.detentActive : ''}`} />
+        ))}
+      </div>
+      <div className={styles.sliderMeta}>
+        <span className={styles.hint}>{current.description}</span>
+      </div>
+      <div className={styles.scaleLabels} aria-hidden="true">
+        {options.map((o) => (
+          <span key={o.value} className={styles.scaleLabel}>{o.label}</span>
+        ))}
+      </div>
+    </label>
+  );
+}
+
 export function CustomizationToolbar() {
   const controls = useWritingStore((s) => s.controls);
   const updateControl = useWritingStore((s) => s.updateControl);
@@ -62,50 +118,48 @@ export function CustomizationToolbar() {
         onPreserveChange={(value) => set('preserveOriginalTone', value)}
       />
 
-      <div className={styles.rowSecondary}>
-        <label className={styles.field}>
-          <span className={styles.label}>Vocabulary {controls.vocabulary !== DEFAULT_CONTROLS.vocabulary && <span className={styles.dot} />}</span>
-          <select className={styles.select} value={controls.vocabulary} onChange={(e) => set('vocabulary', e.target.value as WritingControls['vocabulary'])}>
-            {VOCABULARY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <span className={styles.hint}>{VOCABULARY_OPTIONS.find((o) => o.value === controls.vocabulary)?.description}</span>
-        </label>
+      <div className={styles.slidersGrid}>
+        <SliderField
+          label="Vocabulary complexity"
+          value={controls.vocabulary}
+          options={VOCABULARY_OPTIONS}
+          onChange={(v) => set('vocabulary', v)}
+          isCustom={controls.vocabulary !== DEFAULT_CONTROLS.vocabulary}
+        />
+        <SliderField
+          label="Sentence structure"
+          value={controls.sentenceStructure}
+          options={STRUCTURE_OPTIONS}
+          onChange={(v) => set('sentenceStructure', v)}
+          isCustom={controls.sentenceStructure !== DEFAULT_CONTROLS.sentenceStructure}
+        />
+        <SliderField
+          label="Length"
+          value={controls.length}
+          options={LENGTH_OPTIONS}
+          onChange={(v) => set('length', v)}
+          isCustom={controls.length !== DEFAULT_CONTROLS.length}
+        />
+        <SliderField
+          label="Transformation intensity"
+          value={controls.intensity}
+          options={INTENSITY_OPTIONS}
+          onChange={(v) => set('intensity', v)}
+          isCustom={controls.intensity !== DEFAULT_CONTROLS.intensity}
+        />
+      </div>
 
-        <label className={styles.field}>
-          <span className={styles.label}>Sentence structure {controls.sentenceStructure !== DEFAULT_CONTROLS.sentenceStructure && <span className={styles.dot} />}</span>
-          <select className={styles.select} value={controls.sentenceStructure} onChange={(e) => set('sentenceStructure', e.target.value as WritingControls['sentenceStructure'])}>
-            {STRUCTURE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <span className={styles.hint}>{STRUCTURE_OPTIONS.find((o) => o.value === controls.sentenceStructure)?.description}</span>
-        </label>
-
-        <label className={styles.field}>
-          <span className={styles.label}>Length {controls.length !== DEFAULT_CONTROLS.length && <span className={styles.dot} />}</span>
-          <select className={styles.select} value={controls.length} onChange={(e) => set('length', e.target.value as WritingControls['length'])}>
-            {LENGTH_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <span className={styles.hint}>{LENGTH_OPTIONS.find((o) => o.value === controls.length)?.description}</span>
-        </label>
-
-        <label className={styles.field}>
-          <span className={styles.label}>Intensity {controls.intensity !== DEFAULT_CONTROLS.intensity && <span className={styles.dot} />}</span>
-          <select className={styles.select} value={controls.intensity} onChange={(e) => set('intensity', e.target.value as WritingControls['intensity'])}>
-            {INTENSITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <span className={styles.hint}>{INTENSITY_OPTIONS.find((o) => o.value === controls.intensity)?.description}</span>
-        </label>
-
-        <div className={styles.advancedToggleWrap}>
-          <button
-            type="button"
-            className={styles.advancedToggle}
-            aria-expanded={showAdvanced}
-            aria-controls="advanced-controls"
-            onClick={() => setShowAdvanced((v) => !v)}
-          >
-            {showAdvanced ? 'Hide advanced' : 'Advanced controls'}
-          </button>
-        </div>
+      <div className={styles.advancedRow}>
+        <button
+          type="button"
+          className={styles.advancedToggle}
+          aria-expanded={showAdvanced}
+          aria-controls="advanced-controls"
+          onClick={() => setShowAdvanced((v) => !v)}
+        >
+          {showAdvanced ? 'Hide advanced' : 'Advanced controls'}
+        </button>
+        <span className={styles.persistNote}>Settings are saved automatically.</span>
       </div>
 
       {showAdvanced && (

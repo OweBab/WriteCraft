@@ -4,10 +4,10 @@ export const DEFAULT_CONTROLS: WritingControls = {
   style: 'conversational',
   tone: 'neutral',
   preserveOriginalTone: false,
-  vocabulary: 'balanced',
-  sentenceStructure: 'keep',
-  length: 'keep',
-  intensity: 'balanced',
+  vocabulary: 'standard',
+  sentenceStructure: 'balanced',
+  length: 'maintain',
+  intensity: 'polish',
   removeFillers: true,
   fixSpacing: true,
   adjustContractions: false,
@@ -191,25 +191,26 @@ export function getToneStyleHint(style: WritingStyle, tone: WritingControls['ton
 }
 
 export const VOCABULARY_OPTIONS = [
-  { value: 'simple', label: 'Simple', description: 'Use plainer words.', example: '“use” instead of “utilize”.' },
-  { value: 'balanced', label: 'Balanced', description: 'Keep natural variety.', example: 'A mix of simple and precise words.' },
-  { value: 'advanced', label: 'Advanced', description: 'Allow more precise wording.', example: 'More formal vocabulary choices.' },
+  { value: 'elementary', label: 'Elementary', description: 'Accessible, plain words.', example: 'Short, familiar words.', tooltip: 'Elementary/Accessible: simplest word choices for broad readability.' },
+  { value: 'standard', label: 'Standard', description: 'Clear, everyday language.', example: 'Balanced word choice.', tooltip: 'Standard: natural, clear vocabulary for most writing.' },
+  { value: 'advanced', label: 'Advanced', description: 'Sophisticated, precise language.', example: 'More precise wording.', tooltip: 'Advanced/Sophisticated: richer lexical precision and nuance.' },
 ] as const;
 
 export const STRUCTURE_OPTIONS = [
-  { value: 'keep', label: 'Keep', description: 'Preserve sentence shape.', example: 'Minimal structural changes.' },
-  { value: 'shorter', label: 'Shorter', description: 'Prefer tighter sentences.', example: 'Cuts extra filler.' },
-  { value: 'varied', label: 'Varied', description: 'Mix sentence rhythm.', example: 'A bit more flow.' },
+  { value: 'short', label: 'Short', description: 'Punchy, direct sentences.', example: 'Quick, clear statements.', tooltip: 'Short: punchy statements with minimal clauses.' },
+  { value: 'balanced', label: 'Balanced', description: 'A natural mix of lengths.', example: 'Variety without complexity.', tooltip: 'Balanced: mix of short and medium sentences for readability.' },
+  { value: 'complex', label: 'Complex', description: 'Multi-clause, layered sentences.', example: 'More developed structure.', tooltip: 'Complex: multi-clause constructions with more nuance (when safe).' },
 ] as const;
 
 export const LENGTH_OPTIONS = [
-  { value: 'keep', label: 'Keep', description: 'Similar length.', example: 'No major shortening.' },
-  { value: 'shorten', label: 'Shorten', description: 'More compact.', example: 'Removes unnecessary words.' },
-  { value: 'tighten', label: 'Tighten', description: 'Slightly leaner.', example: 'Small trims only.' },
+  { value: 'concise', label: 'Concise', description: 'About 25% shorter.', example: 'Trim to the essentials.', tooltip: 'Concise: target ~25% shorter while keeping core facts.' },
+  { value: 'maintain', label: 'Maintain', description: 'Keep similar length.', example: 'No major size change.', tooltip: 'Maintain similar length: preserve the original scope and size.' },
+  { value: 'expanded', label: 'Expanded', description: 'About 25% longer.', example: 'Add room for clarity.', tooltip: 'Expanded: target ~25% longer (local mode avoids adding new facts).' },
 ] as const;
 
 export const INTENSITY_OPTIONS = [
-  { value: 'light', label: 'Light', description: 'Small touch-ups.', example: 'Minimal edits.' },
-  { value: 'balanced', label: 'Balanced', description: 'Noticeable refinement.', example: 'Default editing pass.' },
-  { value: 'strong', label: 'Strong', description: 'More decisive edits.', example: 'Applies more cleanup rules.' },
+  { value: 'proofread', label: 'Proofread', description: 'Grammar, spelling, punctuation only.', example: 'Fix errors; keep wording.', tooltip: 'Proofread: strict grammar/spelling/punctuation fixes only.' },
+  { value: 'polish', label: 'Polish', description: 'Light phrasing improvements.', example: 'Smoother, still yours.', tooltip: 'Polish: light phrasing improvements while keeping original wording intact.' },
+  { value: 'rewrite', label: 'Rewrite', description: 'Restructure for flow and impact.', example: 'Stronger delivery.', tooltip: 'Rewrite: substantial restructuring for flow and impact.' },
+  { value: 'reimagine', label: 'Reimagine', description: 'Full stylistic overhaul.', example: 'New expression, same meaning.', tooltip: 'Reimagine: complete stylistic overhaul within the bounds of original meaning.' },
 ] as const;

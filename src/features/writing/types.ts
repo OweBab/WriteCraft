@@ -23,13 +23,13 @@ export type WritingStyle =
 
 export type StyleCategory = 'Professional' | 'Everyday' | 'Expressive';
 
-export type LengthPreference = 'keep' | 'shorten' | 'tighten';
+export type LengthPreference = 'concise' | 'maintain' | 'expanded';
 
-export type Vocabulary = 'simple' | 'balanced' | 'advanced';
+export type Vocabulary = 'elementary' | 'standard' | 'advanced';
 
-export type SentenceStructure = 'keep' | 'shorter' | 'varied';
+export type SentenceStructure = 'short' | 'balanced' | 'complex';
 
-export type Intensity = 'light' | 'balanced' | 'strong';
+export type Intensity = 'proofread' | 'polish' | 'rewrite' | 'reimagine';
 
 export interface WritingControls {
   style: WritingStyle;

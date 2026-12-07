@@ -14,27 +14,44 @@ export async function transformText(request: TransformRequest): Promise<Transfor
   const tone = plan.tone;
   let refined = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const notes: string[] = [];
-  const strong = controls.intensity === 'strong';
-  const light = controls.intensity === 'light';
+  const intensity = controls.intensity;
+  const isProofread = intensity === 'proofread';
+  const isPolish = intensity === 'polish';
+  const isRewrite = intensity === 'rewrite';
+  const isReimagine = intensity === 'reimagine';
+  const allowPhrasing = !isProofread;
+  const allowStrongerEdits = isRewrite || isReimagine;
   const toneActive = !controls.preserveOriginalTone;
 
   notes.push(`Style: ${style.label} (${style.category}).`);
   notes.push(toneActive ? `Tone: ${tone.label}.` : 'Tone: Original tone preserved (locked).');
+  notes.push(`Intensity: ${intensity}.`);
   notes.push(plan.compatibilityHint);
 
-  if (controls.fixSpacing) {
+  // Proofread: spacing/punctuation/grammar-lite cleanup only.
+  if (controls.fixSpacing || isProofread) {
+    const before = refined;
     refined = refined
       .replace(/[ \t]+/g, ' ')
       .replace(/ \n/g, '\n')
       .replace(/\n /g, '\n')
       .replace(/\s+([,.!?;:])/g, '$1')
       .replace(/([,.!?;:])([A-Za-z0-9])/g, '$1 $2')
+      .replace(/\(\s+/g, '(')
+      .replace(/\s+\)/g, ')')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
+    if (before !== refined) notes.push('Fixed spacing and punctuation.');
+  }
+
+  if (isProofread) {
+    notes.push('Proofread mode: applied strict cleanup only (no phrasing or tone changes).');
+    notes.push('Deterministic local edit: no new facts or claims were added.');
+    return { original: text, refined: refined.trim(), notes, createdAt: new Date().toISOString() };
   }
 
   const shouldTrimFillers =
-    controls.removeFillers && (!light || style.sentenceBias === 'tight' || style.id === 'journalistic' || (toneActive && tone.value === 'direct'));
+    allowPhrasing && controls.removeFillers && (allowStrongerEdits || style.sentenceBias === 'tight' || controls.length === 'concise' || (toneActive && tone.value === 'direct'));
 
   if (shouldTrimFillers) {
     const before = refined;
@@ -55,14 +72,14 @@ export async function transformText(request: TransformRequest): Promise<Transfor
       refined = refined.replace(pattern, rep);
     });
 
-    if (controls.length !== 'keep' || strong || style.sentenceBias === 'tight' || (toneActive && tone.value === 'direct')) {
+    if (controls.length === 'concise' || allowStrongerEdits || controls.sentenceStructure === 'short') {
       refined = refined.replace(/\b(very|really|basically|actually|just)\s+/gi, '');
       refined = refined.replace(/\b(kind of|sort of)\s+/gi, '');
     }
     if (before !== refined) notes.push('Removed common filler phrases.');
   }
 
-  if (controls.adjustContractions) {
+  if (controls.adjustContractions && allowPhrasing) {
     const formalByStyle = style.contractionPolicy === 'expand' || style.id === 'academic' || style.id === 'technical';
     const formalByTone = toneActive && (tone.value === 'professional' || tone.value === 'serious' || tone.value === 'diplomatic');
     const casualByTone = toneActive && (tone.value === 'friendly' || tone.value === 'enthusiastic' || tone.value === 'humorous');
@@ -70,6 +87,7 @@ export async function transformText(request: TransformRequest): Promise<Transfor
     const allowContractions = style.contractionPolicy === 'allow' && !formalByTone && tone.value !== 'serious';
 
     if (formal && !allowContractions) {
+      const before = refined;
       refined = refined
         .replace(/\bcan't\b/g, 'cannot')
         .replace(/\bwon't\b/g, 'will not')
@@ -82,8 +100,9 @@ export async function transformText(request: TransformRequest): Promise<Transfor
         .replace(/\bthey're\b/g, 'they are')
         .replace(/\byou're\b/g, 'you are')
         .replace(/\bthat's\b/g, 'that is');
-      notes.push('Expanded contractions to match the selected style/tone.');
+      if (before !== refined) notes.push('Expanded contractions to match the selected style/tone.');
     } else {
+      const before = refined;
       refined = refined
         .replace(/\bcannot\b/g, "can't")
         .replace(/\bwill not\b/g, "won't")
@@ -96,16 +115,16 @@ export async function transformText(request: TransformRequest): Promise<Transfor
         .replace(/\bthey are\b/g, "they're")
         .replace(/\byou are\b/g, "you're")
         .replace(/\bthat is\b/g, "that's");
-      notes.push('Used contractions for a more natural voice.');
+      if (before !== refined) notes.push('Used contractions for a more natural voice.');
     }
   }
 
   // Vocabulary (safe substitutions)
   const wantsSimple =
-    controls.vocabulary === 'simple' ||
-    style.vocabularyBias === 'plain' ||
-    (toneActive && (tone.value === 'friendly' || tone.value === 'empathetic'));
-  if (wantsSimple) {
+    controls.vocabulary === 'elementary' ||
+    (controls.vocabulary === 'standard' && style.vocabularyBias === 'plain') ||
+    style.id === 'simple';
+  if (allowPhrasing && wantsSimple) {
     const before = refined;
     refined = refined
       .replace(/\b(utilize|utilise)\b/gi, 'use')
@@ -115,20 +134,21 @@ export async function transformText(request: TransformRequest): Promise<Transfor
       .replace(/\b(approximately)\b/gi, 'about')
       .replace(/\b(commence)\b/gi, 'start')
       .replace(/\b(numerous)\b/gi, 'many')
-      .replace(/\b(endeavor)\b/gi, 'try');
-    if (before !== refined) notes.push('Used simpler word choices where possible.');
-  } else if ((controls.vocabulary === 'advanced' && strong) || (style.vocabularyBias === 'elevated' && controls.intensity !== 'light')) {
+      .replace(/\b(endeavor)\b/gi, 'try')
+      .replace(/\b(subsequently)\b/gi, 'later');
+    if (before !== refined) notes.push('Used simpler, more accessible word choices where possible.');
+  } else if (allowPhrasing && controls.vocabulary === 'advanced' && allowStrongerEdits) {
     const before = refined;
     refined = refined
       .replace(/\b(get)\b/gi, 'obtain')
       .replace(/\b(a lot of)\b/gi, 'many')
       .replace(/\b(show)\b/gi, 'demonstrate')
       .replace(/\b(help)\b/gi, style.id === 'academic' ? 'assistance' : 'help');
-    if (before !== refined) notes.push('Applied more precise/formal vocabulary in a few safe places.');
+    if (before !== refined) notes.push('Applied more precise/sophisticated vocabulary in a few safe places.');
   }
 
   // Tone-specific safe adjustments (skipped when preserveOriginalTone is locked)
-  if (toneActive) {
+  if (toneActive && allowPhrasing) {
     if (tone.value === 'confident' || tone.value === 'direct' || style.id === 'journalistic') {
       const before = refined;
       refined = refined
@@ -168,46 +188,60 @@ export async function transformText(request: TransformRequest): Promise<Transfor
     }
 
     if (tone.value === 'enthusiastic') {
-      notes.push('Enthusiastic tone selected: kept meaning intact; local mode avoids adding hype or new claims.');
+      notes.push('Enthusiastic tone selected: meaning preserved; local mode avoids adding hype or new claims.');
     }
     if (tone.value === 'humorous') {
-      notes.push('Humorous tone selected: kept meaning intact; local mode avoids inserting jokes that could change intent.');
+      notes.push('Humorous tone selected: meaning preserved; local mode avoids inserting jokes that could change intent.');
     }
-  } else {
+  } else if (controls.preserveOriginalTone) {
     notes.push('Emotional tone preserved as requested (structural cleanup only).');
   }
 
-  if (style.id === 'business' && !light) {
+  if (allowPhrasing && style.id === 'business' && (allowStrongerEdits || isPolish)) {
     const before = refined;
     refined = refined.replace(/\bI wanted to reach out because\b/gi, 'I am reaching out because');
     if (before !== refined) notes.push('Adjusted phrasing for a professional, action-oriented tone.');
   }
 
-  if (style.id === 'academic' && !light) {
+  if (allowPhrasing && style.id === 'academic' && (allowStrongerEdits || isPolish)) {
     const before = refined;
     refined = refined.replace(/\bI wanted to reach out because\b/gi, 'I am writing because');
     if (before !== refined) notes.push('Adjusted phrasing for an academic/formal register.');
   }
 
-  if (style.id === 'creative' && controls.intensity !== 'light') {
-    notes.push('Creative style selected: kept your meaning while preserving room for expressive phrasing.');
+  // Sentence structure / length handling (safe, deterministic)
+  if (controls.sentenceStructure === 'short' && allowPhrasing) {
+    const before = refined;
+    refined = refined.replace(/\s*;\s*/g, '. ').replace(/\s{2,}/g, ' ').trim();
+    if (before !== refined) notes.push('Favored shorter, punchier sentence breaks where safe.');
   }
 
-  if (controls.length === 'shorten' || (controls.sentenceStructure === 'shorter' && controls.length !== 'keep')) {
+  if (controls.length === 'concise' && allowPhrasing) {
     const before = refined;
     refined = refined
-      .replace(/\b(It is important to note that)\s*/gi, '')
+      .replace(/\b(It is important to note that|It should be noted that)\s*/gi, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
-    if (before !== refined) notes.push('Tightened wording without adding new content.');
+    if (before !== refined) notes.push('Tightened wording for a more concise result (target ~25% shorter, without removing core facts).');
+    else notes.push('Concise target set (~25% shorter). Local mode only trims safe filler; no core facts removed.');
+  } else if (controls.length === 'expanded') {
+    notes.push('Expanded target set (~25% longer). Local mode preserves meaning and will not add new facts; use a stronger provider for true expansion.');
+  } else {
+    // maintain
   }
 
-  if (controls.length === 'tighten') {
-    refined = refined.replace(/\s{2,}/g, ' ').trim();
+  if (controls.sentenceStructure === 'complex') {
+    notes.push('Complex sentence structure selected. Local mode avoids risky clause rewrites that could change meaning.');
+  } else if (controls.sentenceStructure === 'balanced') {
+    // no-op
   }
 
-  if (controls.sentenceStructure === 'varied' || style.sentenceBias === 'varied') {
-    notes.push('Varied sentence rhythm requested (local mode avoids risky rewrites that could change meaning).');
+  if (isReimagine) {
+    notes.push('Reimagine mode: applied the strongest safe local restyling while preserving original meaning.');
+  } else if (isRewrite) {
+    notes.push('Rewrite mode: applied stronger phrasing/structure cleanup while preserving meaning.');
+  } else if (isPolish) {
+    notes.push('Polish mode: applied light phrasing improvements.');
   }
 
   notes.push('Deterministic local edit: no new facts or claims were added.');

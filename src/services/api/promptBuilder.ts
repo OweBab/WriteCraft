@@ -40,12 +40,29 @@ export function buildTransformPlan(controls: WritingControls): TransformPlan {
     goals.push(`Apply ${tone.label} tone: ${tone.guidance}`);
   }
 
-  if (controls.length === 'shorten') goals.push('Make the result more compact.');
-  if (controls.length === 'tighten') goals.push('Trim small redundancies.');
-  if (controls.sentenceStructure === 'shorter') goals.push('Prefer shorter sentences.');
-  if (controls.sentenceStructure === 'varied') goals.push('Vary sentence rhythm where natural.');
-  if (controls.vocabulary === 'simple') goals.push('Prefer plain words.');
-  if (controls.vocabulary === 'advanced') goals.push('Allow more precise wording.');
+  // Intensity
+  const intensityGoals: Record<WritingControls['intensity'], string> = {
+    proofread: 'Proofread only: fix grammar, spelling, and punctuation without changing phrasing.',
+    polish: 'Polish lightly: improve phrasing while keeping original wording mostly intact.',
+    rewrite: 'Rewrite substantially for flow and impact while preserving meaning.',
+    reimagine: 'Reimagine completely in style/voice while preserving the original meaning and facts.',
+  };
+  goals.push(intensityGoals[controls.intensity]);
+
+  // Length
+  if (controls.length === 'concise') goals.push('Length target: concise (about 25% shorter) without removing core facts.');
+  if (controls.length === 'maintain') goals.push('Length target: maintain similar length.');
+  if (controls.length === 'expanded') goals.push('Length target: expanded (about 25% longer) without adding new facts.');
+
+  // Sentence structure
+  if (controls.sentenceStructure === 'short') goals.push('Prefer short, punchy sentences.');
+  if (controls.sentenceStructure === 'balanced') goals.push('Use balanced sentence variety.');
+  if (controls.sentenceStructure === 'complex') goals.push('Allow complex, multi-clause constructions when clear.');
+
+  // Vocabulary
+  if (controls.vocabulary === 'elementary') goals.push('Use elementary/accessible vocabulary.');
+  if (controls.vocabulary === 'standard') goals.push('Use standard, clear vocabulary.');
+  if (controls.vocabulary === 'advanced') goals.push('Use advanced/sophisticated vocabulary with precision.');
 
   const constraints = [
     'Do not add new facts, claims, names, numbers, or events.',
@@ -55,6 +72,9 @@ export function buildTransformPlan(controls: WritingControls): TransformPlan {
 
   if (controls.preserveOriginalTone) {
     constraints.push('Do not shift emotional temperature or voice.');
+  }
+  if (controls.intensity === 'proofread') {
+    constraints.push('Do not rephrase or restructure beyond necessary corrections.');
   }
 
   return { style, tone, preserveOriginalTone: controls.preserveOriginalTone, goals, constraints, compatibilityHint };
