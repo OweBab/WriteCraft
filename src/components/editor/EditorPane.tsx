@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react';
+import type { ClipboardEvent, ReactNode, RefObject } from 'react';
 import styles from './EditorPane.module.css';
 
 interface EditorPaneProps {
@@ -11,6 +11,8 @@ interface EditorPaneProps {
   action?: ReactNode;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   onScroll?: () => void;
+  onPaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
+  footerActions?: ReactNode;
 }
 
 export function EditorPane({
@@ -23,6 +25,8 @@ export function EditorPane({
   action,
   textareaRef,
   onScroll,
+  onPaste,
+  footerActions,
 }: EditorPaneProps) {
   return (
     <div className={styles.col}>
@@ -41,8 +45,10 @@ export function EditorPane({
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         onScroll={onScroll}
+        onPaste={onPaste}
         spellCheck={true}
       />
+      {footerActions && <div className={styles.footer}>{footerActions}</div>}
     </div>
   );
 }
