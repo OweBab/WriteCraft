@@ -4,18 +4,23 @@ import { buildTransformPlan } from './promptBuilder.ts';
 /**
  * Local deterministic transformer (foundation).
  * Preserves meaning and does not add new facts.
+ * Style and tone are orthogonal; preserveOriginalTone locks emotional temperature.
  * A remote provider can be plugged in later behind the same prompt/plan interface.
  */
 export async function transformText(request: TransformRequest): Promise<TransformResult> {
   const { text, controls } = request;
   const plan = buildTransformPlan(controls);
   const style = plan.style;
+  const tone = plan.tone;
   let refined = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const notes: string[] = [];
   const strong = controls.intensity === 'strong';
   const light = controls.intensity === 'light';
+  const toneActive = !controls.preserveOriginalTone;
 
   notes.push(`Style: ${style.label} (${style.category}).`);
+  notes.push(toneActive ? `Tone: ${tone.label}.` : 'Tone: Original tone preserved (locked).');
+  notes.push(plan.compatibilityHint);
 
   if (controls.fixSpacing) {
     refined = refined
@@ -29,7 +34,7 @@ export async function transformText(request: TransformRequest): Promise<Transfor
   }
 
   const shouldTrimFillers =
-    controls.removeFillers && (!light || style.sentenceBias === 'tight' || style.id === 'journalistic');
+    controls.removeFillers && (!light || style.sentenceBias === 'tight' || style.id === 'journalistic' || (toneActive && tone.value === 'direct'));
 
   if (shouldTrimFillers) {
     const before = refined;
@@ -50,7 +55,7 @@ export async function transformText(request: TransformRequest): Promise<Transfor
       refined = refined.replace(pattern, rep);
     });
 
-    if (controls.length !== 'keep' || strong || style.sentenceBias === 'tight') {
+    if (controls.length !== 'keep' || strong || style.sentenceBias === 'tight' || (toneActive && tone.value === 'direct')) {
       refined = refined.replace(/\b(very|really|basically|actually|just)\s+/gi, '');
       refined = refined.replace(/\b(kind of|sort of)\s+/gi, '');
     }
@@ -58,12 +63,12 @@ export async function transformText(request: TransformRequest): Promise<Transfor
   }
 
   if (controls.adjustContractions) {
-    const formal =
-      style.contractionPolicy === 'expand' ||
-      controls.tone === 'formal' ||
-      style.id === 'academic' ||
-      style.id === 'technical';
-    const allowContractions = style.contractionPolicy === 'allow' && controls.tone !== 'formal';
+    const formalByStyle = style.contractionPolicy === 'expand' || style.id === 'academic' || style.id === 'technical';
+    const formalByTone = toneActive && (tone.value === 'professional' || tone.value === 'serious' || tone.value === 'diplomatic');
+    const casualByTone = toneActive && (tone.value === 'friendly' || tone.value === 'enthusiastic' || tone.value === 'humorous');
+    const formal = (formalByStyle || formalByTone) && !casualByTone;
+    const allowContractions = style.contractionPolicy === 'allow' && !formalByTone && tone.value !== 'serious';
+
     if (formal && !allowContractions) {
       refined = refined
         .replace(/\bcan't\b/g, 'cannot')
@@ -77,7 +82,7 @@ export async function transformText(request: TransformRequest): Promise<Transfor
         .replace(/\bthey're\b/g, 'they are')
         .replace(/\byou're\b/g, 'you are')
         .replace(/\bthat's\b/g, 'that is');
-      notes.push('Expanded contractions to match a more formal style.');
+      notes.push('Expanded contractions to match the selected style/tone.');
     } else {
       refined = refined
         .replace(/\bcannot\b/g, "can't")
@@ -91,7 +96,7 @@ export async function transformText(request: TransformRequest): Promise<Transfor
         .replace(/\bthey are\b/g, "they're")
         .replace(/\byou are\b/g, "you're")
         .replace(/\bthat is\b/g, "that's");
-      notes.push('Used contractions for a more natural style.');
+      notes.push('Used contractions for a more natural voice.');
     }
   }
 
@@ -99,8 +104,7 @@ export async function transformText(request: TransformRequest): Promise<Transfor
   const wantsSimple =
     controls.vocabulary === 'simple' ||
     style.vocabularyBias === 'plain' ||
-    controls.tone === 'casual' ||
-    controls.tone === 'friendly';
+    (toneActive && (tone.value === 'friendly' || tone.value === 'empathetic'));
   if (wantsSimple) {
     const before = refined;
     refined = refined
@@ -120,19 +124,57 @@ export async function transformText(request: TransformRequest): Promise<Transfor
       .replace(/\b(a lot of)\b/gi, 'many')
       .replace(/\b(show)\b/gi, 'demonstrate')
       .replace(/\b(help)\b/gi, style.id === 'academic' ? 'assistance' : 'help');
-    if (before !== refined) notes.push('Applied more formal vocabulary in a few safe places.');
+    if (before !== refined) notes.push('Applied more precise/formal vocabulary in a few safe places.');
   }
 
-  if (style.id === 'journalistic' || controls.tone === 'confident') {
-    const before = refined;
-    refined = refined
-      .replace(/\b(I think|I feel like|maybe|perhaps|pretty soon)\s*/gi, (match) => {
-        // keep meaning-neutral trims only; "pretty soon" -> "soon"
-        if (/pretty soon/i.test(match)) return 'soon ';
-        return '';
-      })
-      .replace(/\s{2,}/g, ' ');
-    if (before !== refined) notes.push('Tightened wording for a more direct, factual tone.');
+  // Tone-specific safe adjustments (skipped when preserveOriginalTone is locked)
+  if (toneActive) {
+    if (tone.value === 'confident' || tone.value === 'direct' || style.id === 'journalistic') {
+      const before = refined;
+      refined = refined
+        .replace(/\b(I think|I feel like|maybe|perhaps|pretty soon)\s*/gi, (match) => {
+          if (/pretty soon/i.test(match)) return 'soon ';
+          return '';
+        })
+        .replace(/\s{2,}/g, ' ');
+      if (before !== refined) notes.push('Reduced hesitant wording for a clearer voice.');
+    }
+
+    if (tone.value === 'diplomatic') {
+      const before = refined;
+      refined = refined
+        .replace(/\b(you must|you need to)\b/gi, 'it may help to')
+        .replace(/\b(you should)\b/gi, 'you might consider')
+        .replace(/\b(this is wrong)\b/gi, 'this may need adjustment');
+      if (before !== refined) notes.push('Softened phrasing for a more diplomatic tone.');
+    }
+
+    if (tone.value === 'empathetic') {
+      const before = refined;
+      refined = refined.replace(/\b(you must)\b/gi, 'you might').replace(/\b(I don't care)\b/gi, 'I understand');
+      if (before !== refined) notes.push('Adjusted phrasing to sound more understanding.');
+    }
+
+    if (tone.value === 'persuasive') {
+      const before = refined;
+      refined = refined.replace(/\b(you should)\b/gi, 'you can benefit from');
+      if (before !== refined) notes.push('Adjusted phrasing to be more motivating (without adding claims).');
+    }
+
+    if (tone.value === 'serious') {
+      const before = refined;
+      refined = refined.replace(/!+/g, '.');
+      if (before !== refined) notes.push('Reduced exclamation marks for a more serious tone.');
+    }
+
+    if (tone.value === 'enthusiastic') {
+      notes.push('Enthusiastic tone selected: kept meaning intact; local mode avoids adding hype or new claims.');
+    }
+    if (tone.value === 'humorous') {
+      notes.push('Humorous tone selected: kept meaning intact; local mode avoids inserting jokes that could change intent.');
+    }
+  } else {
+    notes.push('Emotional tone preserved as requested (structural cleanup only).');
   }
 
   if (style.id === 'business' && !light) {
@@ -164,7 +206,6 @@ export async function transformText(request: TransformRequest): Promise<Transfor
     refined = refined.replace(/\s{2,}/g, ' ').trim();
   }
 
-  // Sentence structure hint only (no risky rewriting)
   if (controls.sentenceStructure === 'varied' || style.sentenceBias === 'varied') {
     notes.push('Varied sentence rhythm requested (local mode avoids risky rewrites that could change meaning).');
   }

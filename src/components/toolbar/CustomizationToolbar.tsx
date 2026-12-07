@@ -5,12 +5,12 @@ import {
   LENGTH_OPTIONS,
   STRUCTURE_OPTIONS,
   STYLE_OPTIONS,
-  TONE_OPTIONS,
   VOCABULARY_OPTIONS,
 } from '../../features/writing/constants.ts';
 import type { WritingControls } from '../../features/writing/types.ts';
 import { useWritingStore } from '../../store/useWritingStore.ts';
 import { StylePicker } from './StylePicker.tsx';
+import { ToneMatrix } from './ToneMatrix.tsx';
 import styles from './CustomizationToolbar.module.css';
 
 function isNonDefault(controls: WritingControls): boolean {
@@ -29,7 +29,6 @@ export function CustomizationToolbar() {
   const hasCustom = isNonDefault(controls);
 
   const selectedStyle = STYLE_OPTIONS.find((o) => o.id === controls.style);
-  const selectedTone = TONE_OPTIONS.find((o) => o.value === controls.tone);
 
   return (
     <section className={styles.bar} aria-label="Writing controls">
@@ -37,17 +36,10 @@ export function CustomizationToolbar() {
         <div className={styles.primaryGroup}>
           <StylePicker value={controls.style} onChange={(value) => set('style', value)} />
 
-          <div className={styles.pillField}>
-            <span className={styles.pillLabel}>Tone</span>
-            <select className={styles.pillSelect} value={controls.tone} onChange={(e) => set('tone', e.target.value as WritingControls['tone'])} aria-label="Tone of voice">
-              {TONE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </div>
-
           <div className={styles.summary}>
             <span className={styles.summaryText}>{selectedStyle?.description}</span>
             <span className={styles.summaryDot} aria-hidden="true">·</span>
-            <span className={styles.summaryText}>{selectedTone?.example}</span>
+            <span className={styles.summaryText}>Style and tone combine independently (88 pairings).</span>
           </div>
         </div>
 
@@ -61,6 +53,14 @@ export function CustomizationToolbar() {
           </button>
         </div>
       </div>
+
+      <ToneMatrix
+        style={controls.style}
+        tone={controls.tone}
+        preserveOriginalTone={controls.preserveOriginalTone}
+        onToneChange={(value) => set('tone', value)}
+        onPreserveChange={(value) => set('preserveOriginalTone', value)}
+      />
 
       <div className={styles.rowSecondary}>
         <label className={styles.field}>

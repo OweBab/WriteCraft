@@ -1,8 +1,9 @@
-import type { StyleRule, WritingControls } from './types.ts';
+import type { StyleRule, ToneRule, WritingControls, WritingStyle } from './types.ts';
 
 export const DEFAULT_CONTROLS: WritingControls = {
   style: 'conversational',
   tone: 'neutral',
+  preserveOriginalTone: false,
   vocabulary: 'balanced',
   sentenceStructure: 'keep',
   length: 'keep',
@@ -141,13 +142,53 @@ export const STYLE_OPTIONS: readonly StyleRule[] = [
 
 export const STYLE_CATEGORIES = ['Professional', 'Everyday', 'Expressive'] as const;
 
-export const TONE_OPTIONS = [
-  { value: 'neutral', label: 'Neutral', description: 'Balanced and plain.', example: 'No strong emotional color.' },
-  { value: 'formal', label: 'Formal', description: 'More respectful and polished.', example: '“I would appreciate your response.”' },
-  { value: 'casual', label: 'Casual', description: 'Relaxed and natural.', example: '“Can you get back to me?”' },
-  { value: 'confident', label: 'Confident', description: 'More direct and assured.', example: 'Removes hesitant phrasing.' },
-  { value: 'friendly', label: 'Friendly', description: 'Warm and approachable.', example: 'Softer wording.' },
+export const TONE_OPTIONS: readonly ToneRule[] = [
+  { value: 'neutral', label: 'Neutral', descriptor: 'Balanced and even', example: 'Clear, no emotional lean.', guidance: 'Keep wording steady and plain.' },
+  { value: 'friendly', label: 'Friendly', descriptor: 'Warm and approachable', example: 'Feels welcoming and human.', guidance: 'Use warm, approachable phrasing.' },
+  { value: 'professional', label: 'Professional', descriptor: 'Polished and respectful', example: 'Suitable for work contexts.', guidance: 'Keep language polished and respectful.' },
+  { value: 'confident', label: 'Confident', descriptor: 'Direct and assured', example: 'Sounds decisive and clear.', guidance: 'Remove hesitation and be direct.' },
+  { value: 'enthusiastic', label: 'Enthusiastic', descriptor: 'Positive and energetic', example: 'Shows energy and momentum.', guidance: 'Add positive energy without exaggeration.' },
+  { value: 'diplomatic', label: 'Diplomatic', descriptor: 'Careful and tactful', example: 'Softens sensitive points.', guidance: 'Be tactful and balanced on sensitive points.' },
+  { value: 'persuasive', label: 'Persuasive', descriptor: 'Convincing and motivating', example: 'Encourages action.', guidance: 'Frame points to encourage action.' },
+  { value: 'empathetic', label: 'Empathetic', descriptor: 'Understanding and supportive', example: 'Acknowledges feelings.', guidance: 'Acknowledge the reader’s perspective.' },
+  { value: 'humorous', label: 'Humorous', descriptor: 'Light and playful', example: 'Adds a gentle wink.', guidance: 'Add lightness without undermining meaning.' },
+  { value: 'serious', label: 'Serious', descriptor: 'Sober and focused', example: 'Signals importance.', guidance: 'Keep the message focused and weighty.' },
+  { value: 'direct', label: 'Direct', descriptor: 'Plain and to the point', example: 'No extra cushioning.', guidance: 'Get to the point quickly.' },
 ] as const;
+
+const FORMAL_STYLES: WritingStyle[] = ['academic', 'technical', 'journalistic', 'business'];
+
+export function getToneStyleHint(style: WritingStyle, tone: WritingControls['tone'], preserveOriginalTone: boolean): string {
+  if (preserveOriginalTone) {
+    return 'Original tone is locked: structural cleanup will apply, but emotional temperature will be preserved.';
+  }
+
+  if (tone === 'neutral') return 'Neutral tone keeps the style’s natural voice without added emotional color.';
+
+  const styleIsFormal = FORMAL_STYLES.includes(style);
+  const playfulTone = tone === 'humorous' || tone === 'enthusiastic';
+  const warmTone = tone === 'friendly' || tone === 'empathetic';
+
+  if (style === 'technical' && playfulTone) {
+    return 'Technical + playful tone: clarity and accuracy stay primary; lightness is applied only where it won’t blur meaning.';
+  }
+  if (style === 'academic' && playfulTone) {
+    return 'Academic + playful tone: structure stays formal; any lightness will be subtle to preserve credibility.';
+  }
+  if (style === 'journalistic' && (tone === 'humorous' || tone === 'enthusiastic' || tone === 'persuasive')) {
+    return 'Journalistic style keeps facts front and center; this tone will be applied carefully to avoid bias or exaggeration.';
+  }
+  if (styleIsFormal && warmTone) {
+    return 'A warmer tone will soften phrasing while keeping the style’s structure and professionalism intact.';
+  }
+  if ((style === 'casual' || style === 'conversational') && (tone === 'serious' || tone === 'professional' || tone === 'diplomatic')) {
+    return 'This pairing keeps the easy structure but tightens the voice for a more measured feel.';
+  }
+  if (style === 'creative' && tone === 'serious') {
+    return 'Creative structure with a serious tone: expressive phrasing is restrained to match the weight of the message.';
+  }
+  return `Style and tone are combined independently: ${style} structure with a ${tone} voice.`;
+}
 
 export const VOCABULARY_OPTIONS = [
   { value: 'simple', label: 'Simple', description: 'Use plainer words.', example: '“use” instead of “utilize”.' },

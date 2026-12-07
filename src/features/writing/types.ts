@@ -1,4 +1,15 @@
-export type Tone = 'neutral' | 'formal' | 'casual' | 'confident' | 'friendly';
+export type Tone =
+  | 'neutral'
+  | 'friendly'
+  | 'professional'
+  | 'confident'
+  | 'enthusiastic'
+  | 'diplomatic'
+  | 'persuasive'
+  | 'empathetic'
+  | 'humorous'
+  | 'serious'
+  | 'direct';
 
 export type WritingStyle =
   | 'academic'
@@ -23,6 +34,7 @@ export type Intensity = 'light' | 'balanced' | 'strong';
 export interface WritingControls {
   style: WritingStyle;
   tone: Tone;
+  preserveOriginalTone: boolean;
   vocabulary: Vocabulary;
   sentenceStructure: SentenceStructure;
   length: LengthPreference;
@@ -63,4 +75,12 @@ export interface StyleRule {
   contractionPolicy: 'expand' | 'allow' | 'preserve';
   vocabularyBias: 'plain' | 'balanced' | 'elevated' | 'precise' | 'expressive';
   sentenceBias: 'tight' | 'balanced' | 'varied' | 'flowing';
+}
+
+export interface ToneRule {
+  value: Tone;
+  label: string;
+  descriptor: string;
+  example: string;
+  guidance: string;
 }

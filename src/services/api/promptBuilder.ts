@@ -1,30 +1,45 @@
-import { STYLE_OPTIONS } from '../../features/writing/constants.ts';
-import type { StyleRule, WritingControls } from '../../features/writing/types.ts';
+import { STYLE_OPTIONS, TONE_OPTIONS, getToneStyleHint } from '../../features/writing/constants.ts';
+import type { StyleRule, ToneRule, WritingControls } from '../../features/writing/types.ts';
 
 export interface TransformPlan {
   style: StyleRule;
-  tone: WritingControls['tone'];
+  tone: ToneRule;
+  preserveOriginalTone: boolean;
   goals: string[];
   constraints: string[];
+  compatibilityHint: string;
 }
 
 export function getStyleRule(style: WritingControls['style']): StyleRule {
   return (STYLE_OPTIONS.find((option) => option.id === style) ?? STYLE_OPTIONS[0])!;
 }
 
+export function getToneRule(tone: WritingControls['tone']): ToneRule {
+  return (TONE_OPTIONS.find((option) => option.value === tone) ?? TONE_OPTIONS[0])!;
+}
+
 /**
  * Builds a deterministic transform plan (prompt-builder architecture).
- * This encodes style/tone intent as explicit rules. A future LLM provider can
- * turn this same plan into a model prompt without changing UI/state contracts.
+ * Style and tone are treated as orthogonal dimensions.
+ * This encodes intent as explicit rules. A future LLM provider can turn this
+ * same plan into a model prompt without changing UI/state contracts.
  */
 export function buildTransformPlan(controls: WritingControls): TransformPlan {
   const style = getStyleRule(controls.style);
+  const tone = getToneRule(controls.tone);
+  const compatibilityHint = getToneStyleHint(controls.style, controls.tone, controls.preserveOriginalTone);
+
   const goals: string[] = [
     `Apply ${style.label} style: ${style.description}`,
     ...style.guidance,
   ];
 
-  if (controls.tone !== 'neutral') goals.push(`Tone of voice: ${controls.tone}.`);
+  if (controls.preserveOriginalTone) {
+    goals.push('Preserve the original emotional tone/temperature; apply structural and stylistic cleanup only.');
+  } else {
+    goals.push(`Apply ${tone.label} tone: ${tone.guidance}`);
+  }
+
   if (controls.length === 'shorten') goals.push('Make the result more compact.');
   if (controls.length === 'tighten') goals.push('Trim small redundancies.');
   if (controls.sentenceStructure === 'shorter') goals.push('Prefer shorter sentences.');
@@ -38,5 +53,9 @@ export function buildTransformPlan(controls: WritingControls): TransformPlan {
     'Return only refined writing, not commentary.',
   ];
 
-  return { style, tone: controls.tone, goals, constraints };
+  if (controls.preserveOriginalTone) {
+    constraints.push('Do not shift emotional temperature or voice.');
+  }
+
+  return { style, tone, preserveOriginalTone: controls.preserveOriginalTone, goals, constraints, compatibilityHint };
 }
