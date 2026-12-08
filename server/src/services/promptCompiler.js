@@ -3,6 +3,7 @@
  * Translates UI controls into a deterministic system prompt + user payload.
  * No user text is logged by this module.
  */
+import { buildPreservationInstructions } from './guardrails.js';
 
 const STYLE_RULES = {
   academic: {
@@ -168,6 +169,8 @@ export function compileTransformPrompt(input = {}) {
   const length = LENGTH_RULES[controls.length] || LENGTH_RULES.maintain;
   const intensity = INTENSITY_RULES[controls.intensity] || INTENSITY_RULES.polish;
 
+  const preservation = buildPreservationInstructions(input.text || '');
+
   const systemLines = [
     'You are WriteCraft, a writing refinement engine.',
     'Your job is to transform the user\'s text according to the control matrix below.',
@@ -177,6 +180,8 @@ export function compileTransformPrompt(input = {}) {
     '- NEVER extrapolate unsupported arguments or add new information.',
     '- NEVER alter numerical data, dates, measurements, or named entities.',
     '- Preserve the user\'s meaning and intent.',
+    '',
+    preservation.text,
     '',
     '## Output contract (strict)',
     '- Return ONLY the refined prose. No preamble, no explanation, no "Here is..." filler.',
@@ -239,6 +244,7 @@ export function compileTransformPrompt(input = {}) {
       start: '<<<REFINED_TEXT>>>',
       end: '<<<END_REFINED_TEXT>>>',
     },
+    preservation: preservation.anchors,
   };
 }
 

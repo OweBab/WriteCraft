@@ -73,6 +73,13 @@ export function EditorWorkspace() {
   const setOriginalText = useWritingStore((s) => s.setOriginalText);
   const setRefinedText = useWritingStore((s) => s.setRefinedText);
   const runTransform = useWritingStore((s) => s.runTransform);
+  const runVariations = useWritingStore((s) => s.runVariations);
+  const isTransforming = useWritingStore((s) => s.isTransforming);
+  const isGeneratingVariations = useWritingStore((s) => s.isGeneratingVariations);
+  const versions = useWritingStore((s) => s.versions);
+  const activeVersionId = useWritingStore((s) => s.activeVersionId);
+  const setActiveVersion = useWritingStore((s) => s.setActiveVersion);
+  const validation = useWritingStore((s) => s.validation);
   const notes = useWritingStore((s) => s.notes);
   const error = useWritingStore((s) => s.error);
 
@@ -271,6 +278,15 @@ export function EditorWorkspace() {
         </div>
         <div className={styles.topRight}>
           <p className={styles.shortcutHint}>Ctrl/⌘ + Enter refine</p>
+          <button
+            type="button"
+            className={styles.ghostBtn}
+            onClick={() => void runVariations()}
+            disabled={isTransforming || isGeneratingVariations}
+            title="Generate 3 variations with the same settings"
+          >
+            {isGeneratingVariations ? 'Generating versions…' : '3 versions'}
+          </button>
           <label className={styles.syncToggle}>
             <input type="checkbox" checked={syncScroll} onChange={(e) => setSyncScroll(e.target.checked)} />
             <span>Sync scroll</span>
@@ -328,6 +344,32 @@ export function EditorWorkspace() {
 
         {showRefined && (
           <div className={styles.paneWrap}>
+            {versions.length > 0 && (
+              <div className={styles.versionBar} aria-label="Version switcher">
+                <div className={styles.versionTabs}>
+                  {versions.map((v, i) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      className={`${styles.versionTab} ${activeVersionId === v.id ? styles.versionTabActive : ''}`}
+                      aria-pressed={activeVersionId === v.id}
+                      onClick={() => setActiveVersion(v.id)}
+                      title={v.note || `Version ${i + 1}`}
+                    >
+                      Version {i + 1}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className={styles.versionAction}
+                  onClick={() => void runVariations()}
+                  disabled={isGeneratingVariations || isTransforming}
+                >
+                  {isGeneratingVariations ? 'Regenerating…' : 'Regenerate'}
+                </button>
+              </div>
+            )}
             <EditorPane
               id="refinedText"
               label="Refined"
@@ -362,8 +404,18 @@ export function EditorWorkspace() {
       <div className={styles.notes}>
         <div className={styles.notesHead}>
           <h2 className={styles.notesTitle}>Notes & checks</h2>
-          <p className={styles.notesSub}>Simple review notes from the local engine.</p>
+          <p className={styles.notesSub}>Review notes, validation, and transparency.</p>
         </div>
+        {validation?.semanticDrift?.flagged && (
+          <p className={styles.driftWarning}>
+            Meaning-check: this heavy rewrite changed structure/length significantly (sentences {validation.semanticDrift.sourceSentences} → {validation.semanticDrift.outputSentences}, words {validation.semanticDrift.sourceWords} → {validation.semanticDrift.outputWords}). Please review.
+          </p>
+        )}
+        {validation?.warnings && validation.warnings.length > 0 && (
+          <ul className={styles.warningList}>
+            {validation.warnings.map((w, i) => <li key={i} className={styles.warningItem}>{w}</li>)}
+          </ul>
+        )}
         {notes.length === 0 ? (
           <p className={styles.muted}>Run a refinement to see notes.</p>
         ) : (
@@ -373,6 +425,9 @@ export function EditorWorkspace() {
             ))}
           </ul>
         )}
+        <p className={styles.privacyNote}>
+          Transparency: text is processed for refinement only. This server mode is configured as ephemeral (no training on your text). When no server is available, WriteCraft falls back to local deterministic edits in your browser.
+        </p>
       </div>
 
       {toast && <div className={styles.toast} role="status" aria-live="polite">{toast}</div>}

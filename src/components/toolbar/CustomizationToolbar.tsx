@@ -79,6 +79,7 @@ export function CustomizationToolbar() {
   const resetControls = useWritingStore((s) => s.resetControls);
   const runTransform = useWritingStore((s) => s.runTransform);
   const isTransforming = useWritingStore((s) => s.isTransforming);
+  const isGeneratingVariations = useWritingStore((s) => s.isGeneratingVariations);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const set = <K extends keyof WritingControls>(key: K, value: WritingControls[K]) => updateControl(key, value);
@@ -104,7 +105,7 @@ export function CustomizationToolbar() {
           <button type="button" className={styles.resetBtn} onClick={resetControls} disabled={!hasCustom}>
             Reset to default
           </button>
-          <button type="button" className={styles.transformBtn} onClick={() => void runTransform()} disabled={isTransforming}>
+          <button type="button" className={styles.transformBtn} onClick={() => void runTransform()} disabled={isTransforming || isGeneratingVariations}>
             {isTransforming ? 'Refining...' : 'Transform'}
           </button>
         </div>

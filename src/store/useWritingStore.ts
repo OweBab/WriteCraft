@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { DEFAULT_CONTROLS, INTENSITY_OPTIONS, LENGTH_OPTIONS, STRUCTURE_OPTIONS, STYLE_OPTIONS, TONE_OPTIONS, VOCABULARY_OPTIONS } from '../features/writing/constants.ts';
-import type { HistoryEntry, TransformRequest, WritingControls } from '../features/writing/types.ts';
-import { transformText } from '../services/api/transformService.ts';
+import type { HistoryEntry, TextVersion, TransformRequest, ValidationResult, WritingControls } from '../features/writing/types.ts';
+import { generateVariations, transformText } from '../services/api/transformService.ts';
 
 const CONTROLS_STORAGE_KEY = 'writecraft_controls_v1';
 
@@ -16,7 +16,6 @@ function loadControls(): WritingControls {
     const parsed = JSON.parse(raw) as Partial<WritingControls>;
     const merged = { ...DEFAULT_CONTROLS, ...parsed };
 
-    // Validate enums so old persisted values don't break the new control model.
     if (!isOneOf(merged.style, STYLE_OPTIONS)) merged.style = DEFAULT_CONTROLS.style;
     if (!isOneOf(merged.tone, TONE_OPTIONS)) merged.tone = DEFAULT_CONTROLS.tone;
     if (!isOneOf(merged.vocabulary, VOCABULARY_OPTIONS)) merged.vocabulary = DEFAULT_CONTROLS.vocabulary;
@@ -48,15 +47,21 @@ interface WritingState {
   refinedText: string;
   controls: WritingControls;
   isTransforming: boolean;
+  isGeneratingVariations: boolean;
   error: string | null;
   notes: string[];
   history: HistoryEntry[];
+  versions: TextVersion[];
+  activeVersionId: string | null;
+  validation: ValidationResult | null;
 
   setOriginalText: (value: string) => void;
   setRefinedText: (value: string) => void;
   updateControl: <K extends keyof WritingControls>(key: K, value: WritingControls[K]) => void;
   resetControls: () => void;
   runTransform: () => Promise<void>;
+  runVariations: () => Promise<void>;
+  setActiveVersion: (id: string) => void;
   useRefinedAsOriginal: () => void;
   clearAll: () => void;
 }
@@ -70,12 +75,26 @@ export const useWritingStore = create<WritingState>((set, get) => ({
   refinedText: '',
   controls: loadControls(),
   isTransforming: false,
+  isGeneratingVariations: false,
   error: null,
   notes: [],
   history: [],
+  versions: [],
+  activeVersionId: null,
+  validation: null,
 
   setOriginalText: (value) => set({ originalText: value }),
-  setRefinedText: (value) => set({ refinedText: value }),
+  setRefinedText: (value) => {
+    const { activeVersionId, versions } = get();
+    if (activeVersionId) {
+      set({
+        refinedText: value,
+        versions: versions.map((v) => (v.id === activeVersionId ? { ...v, refined: value } : v)),
+      });
+    } else {
+      set({ refinedText: value });
+    }
+  },
 
   updateControl: (key, value) =>
     set((state) => {
@@ -96,12 +115,14 @@ export const useWritingStore = create<WritingState>((set, get) => ({
       return;
     }
 
-    set({ isTransforming: true, error: null });
+    set({ isTransforming: true, error: null, notes: [], validation: null, versions: [], activeVersionId: null, refinedText: '' });
 
     const request: TransformRequest = { text: originalText, controls };
 
     try {
-      const result = await transformText(request);
+      const result = await transformText(request, {
+        onDelta: (full) => set({ refinedText: full }),
+      });
       const entry: HistoryEntry = {
         id: makeId(),
         original: result.original,
@@ -110,15 +131,63 @@ export const useWritingStore = create<WritingState>((set, get) => ({
         createdAt: result.createdAt,
       };
 
+      const version: TextVersion = {
+        id: 'v1',
+        label: 'Version 1',
+        refined: result.refined,
+        note: 'Primary version',
+        ...(result.validation ? { validation: result.validation } : {}),
+      };
       set((state) => ({
         refinedText: result.refined,
         notes: result.notes,
+        validation: result.validation ?? null,
+        versions: [version],
+        activeVersionId: 'v1',
         history: [entry, ...state.history].slice(0, 20),
         isTransforming: false,
       }));
-    } catch {
-      set({ isTransforming: false, error: 'Something went wrong while refining the text.' });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Something went wrong while refining the text.';
+      set({ isTransforming: false, error: msg });
     }
+  },
+
+  runVariations: async () => {
+    const { originalText, controls } = get();
+    if (!originalText.trim()) {
+      set({ error: 'Add some text in the original panel first.', notes: [] });
+      return;
+    }
+    set({ isGeneratingVariations: true, error: null, validation: null });
+    try {
+      const result = await generateVariations({ text: originalText, controls }, 3);
+      const versions: TextVersion[] = result.versions.map((v, i) => ({
+        id: v.id || `v${i + 1}`,
+        label: `Version ${i + 1}`,
+        refined: v.refined,
+        ...(v.note ? { note: v.note } : {}),
+        ...(v.validation ? { validation: v.validation } : {}),
+      }));
+      const active = versions[0];
+      set({
+        versions,
+        activeVersionId: active?.id ?? null,
+        refinedText: active?.refined ?? '',
+        notes: result.notes,
+        validation: active?.validation ?? null,
+        isGeneratingVariations: false,
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Could not generate variations.';
+      set({ isGeneratingVariations: false, error: msg });
+    }
+  },
+
+  setActiveVersion: (id) => {
+    const v = get().versions.find((x) => x.id === id);
+    if (!v) return;
+    set({ activeVersionId: id, refinedText: v.refined, validation: v.validation ?? null });
   },
 
   useRefinedAsOriginal: () => {
@@ -127,5 +196,5 @@ export const useWritingStore = create<WritingState>((set, get) => ({
     set({ originalText: refinedText });
   },
 
-  clearAll: () => set({ originalText: '', refinedText: '', notes: [], error: null }),
+  clearAll: () => set({ originalText: '', refinedText: '', notes: [], error: null, versions: [], activeVersionId: null, validation: null }),
 }));

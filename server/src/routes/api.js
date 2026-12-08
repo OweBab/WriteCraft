@@ -39,6 +39,7 @@ function safeCompiled(compiled) {
     controls: compiled.controls,
     systemPrompt: compiled.systemPrompt,
     outputSchema: compiled.outputSchema,
+    preservation: compiled.preservation,
   };
 }
 
@@ -65,10 +66,69 @@ api.get('/privacy', (_req, res) => {
   });
 });
 
+function wantsSSE(req) {
+  const accept = (req.get('accept') || '').toLowerCase();
+  return req.query.stream === '1' || accept.includes('text/event-stream');
+}
+
+function writeSSE(res, event, data) {
+  res.write(`event: ${event}\n`);
+  res.write(`data: ${JSON.stringify(data)}\n\n`);
+}
+
 api.post('/transform', async (req, res, next) => {
   try {
     const input = validateTransformBody(req.body);
     const started = Date.now();
+    const stream = wantsSSE(req);
+
+    if (stream) {
+      res.status(200);
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+
+      let final;
+      try {
+        final = await transformWithProvider(input, {
+          onDelta: (delta, full) => {
+            writeSSE(res, 'delta', { delta, full });
+          },
+        });
+      } catch (err) {
+        writeSSE(res, 'error', { error: { code: err.code || 'TRANSFORM_FAILED', message: err.message || 'Transform failed.' } });
+        res.end();
+        return;
+      }
+
+      const payload = {
+        ok: true,
+        requestId: req.requestId,
+        originalLength: input.text.length,
+        result: {
+          refined: final.refined,
+          notes: final.notes || [],
+          provider: final.provider,
+        },
+        validation: final.validation,
+        compiled: safeCompiled(final.compiled),
+        privacy: { mode: privacyPolicy.mode, stored: false, trainedOn: false },
+        meta: { ...(final.meta || {}), latencyMs: Date.now() - started },
+      };
+      writeSSE(res, 'done', payload);
+      res.end();
+      logger.info('transform.complete', {
+        requestId: req.requestId,
+        provider: final.provider,
+        inputChars: input.text.length,
+        outputChars: (final.refined || '').length,
+        latencyMs: payload.meta.latencyMs,
+        streamed: true,
+      });
+      return;
+    }
+
     const result = await transformWithProvider(input);
     const payload = {
       ok: true,
@@ -79,9 +139,10 @@ api.post('/transform', async (req, res, next) => {
         notes: result.notes || [],
         provider: result.provider,
       },
+      validation: result.validation,
       compiled: safeCompiled(result.compiled),
       privacy: { mode: privacyPolicy.mode, stored: false, trainedOn: false },
-      meta: { latencyMs: Date.now() - started },
+      meta: { ...(result.meta || {}), latencyMs: Date.now() - started },
     };
 
     logger.info('transform.complete', {
@@ -90,18 +151,8 @@ api.post('/transform', async (req, res, next) => {
       inputChars: input.text.length,
       outputChars: (result.refined || '').length,
       latencyMs: payload.meta.latencyMs,
-      promptVersion: result.compiled?.version,
+      streamed: false,
     });
-
-    const wantsStream = req.query.stream === '1' || (req.get('accept') || '').includes('application/x-ndjson');
-    if (wantsStream) {
-      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
-      res.setHeader('Transfer-Encoding', 'chunked');
-      res.write(JSON.stringify({ type: 'meta', requestId: req.requestId, privacy: payload.privacy, compiled: payload.compiled }) + '\n');
-      res.write(JSON.stringify({ type: 'result', result: payload.result, meta: payload.meta }) + '\n');
-      res.end();
-      return;
-    }
 
     res.json(payload);
   } catch (err) {
@@ -109,11 +160,12 @@ api.post('/transform', async (req, res, next) => {
   }
 });
 
-api.post('/alternatives', async (req, res, next) => {
+async function handleVariations(req, res, next) {
   try {
     const input = validateTransformBody(req.body);
     const started = Date.now();
-    const out = await alternativesWithProvider(input);
+    const count = Math.max(1, Math.min(3, Number(req.body?.count) || 3));
+    const out = await alternativesWithProvider(input, { count });
     logger.info('alternatives.complete', {
       requestId: req.requestId,
       count: out.alternatives.length,
@@ -124,11 +176,16 @@ api.post('/alternatives', async (req, res, next) => {
     res.json({
       ok: true,
       requestId: req.requestId,
-      alternatives: out.alternatives,
+      versions: out.alternatives,
+      alternatives: out.alternatives, // backward compat
       compiled: safeCompiled(out.compiled),
       privacy: { mode: privacyPolicy.mode, stored: false, trainedOn: false },
+      meta: { ...(out.meta || {}), latencyMs: Date.now() - started },
     });
   } catch (err) {
     next(err);
   }
-});
+}
+
+api.post('/alternatives', handleVariations);
+api.post('/transform/variations', handleVariations);

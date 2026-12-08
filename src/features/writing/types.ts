@@ -50,11 +50,32 @@ export interface TransformRequest {
   controls: WritingControls;
 }
 
+export interface ValidationResult {
+  warnings: string[];
+  semanticDrift?: {
+    flagged: boolean;
+    sourceSentences: number;
+    outputSentences: number;
+    sourceWords: number;
+    outputWords: number;
+    ratio: number;
+  };
+}
+
 export interface TransformResult {
   original: string;
   refined: string;
   notes: string[];
   createdAt: string;
+  validation?: ValidationResult;
+}
+
+export interface TextVersion {
+  id: string;
+  label: string;
+  refined: string;
+  note?: string;
+  validation?: ValidationResult;
 }
 
 export interface HistoryEntry {
