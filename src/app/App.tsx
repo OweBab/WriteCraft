@@ -17,7 +17,10 @@ function getInitialTheme(): Theme {
 
 export function App() {
   const clearAll = useWritingStore((s) => s.clearAll);
+  const originalText = useWritingStore((s) => s.originalText);
+  const refinedText = useWritingStore((s) => s.refinedText);
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [focusMode, setFocusMode] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -28,6 +31,20 @@ export function App() {
     }
   }, [theme]);
 
+  const exportText = (content: string, name: string) => {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const purgeLocalData = () => {
+    if (!window.confirm('Purge all local WriteCraft data (drafts, settings, profiles, history)?')) return;
+    ['writecraft_theme','writecraft_controls_v1','writecraft_recent_instructions_v1','writecraft_profiles_v1','writecraft_active_profile_v1','writecraft_drafts_v1'].forEach((k) => localStorage.removeItem(k));
+    window.location.reload();
+  };
+
   return (
     <div className={styles.app}>
       <header className={styles.topbar}>
@@ -36,6 +53,9 @@ export function App() {
           <p className={styles.tag}>You write the meaning. This helps with the wording.</p>
         </div>
         <div className={styles.actions}>
+          <button className={styles.ghost} type="button" onClick={() => setFocusMode((v) => !v)} aria-pressed={focusMode}>{focusMode ? 'Exit focus' : 'Focus mode'}</button>
+          <button className={styles.ghost} type="button" onClick={() => exportText(refinedText || originalText, 'writecraft-export.txt')}>Export .txt</button>
+          <button className={styles.ghost} type="button" onClick={() => exportText(refinedText || originalText, 'writecraft-export.md')}>Export .md</button>
           <button
             className={styles.ghost}
             type="button"
@@ -49,22 +69,46 @@ export function App() {
       </header>
 
       <main className={styles.main}>
-        <section className={styles.intro}>
-          <p className={styles.eyebrow}>Writing workspace</p>
-          <h1 className={styles.title}>Refine your writing</h1>
-          <p className={styles.sub}>
-            Paste your draft on the left, choose how you want it to sound, and generate a refined version on the right.
-            Your original text stays untouched until you decide to use it.
-          </p>
-        </section>
+        {!focusMode && (
+          <section className={styles.intro}>
+            <p className={styles.eyebrow}>Writing workspace</p>
+            <h1 className={styles.title}>Refine your writing</h1>
+            <p className={styles.sub}>
+              Paste your draft on the left, choose how you want it to sound, and generate a refined version on the right.
+              Your original text stays untouched until you decide to use it.
+            </p>
+          </section>
+        )}
 
         <CustomizationToolbar />
         <EditorWorkspace />
+
+        {!focusMode && (
+          <details className={styles.shortcuts}>
+            <summary className={styles.shortcutsSummary}>Keyboard shortcuts</summary>
+            <p className={styles.shortcutLine}><strong>Ctrl/⌘ + Enter</strong> — Transform/refine</p>
+            <p className={styles.shortcutLine}><strong>Ctrl/⌘ + Shift + C</strong> — Copy active editor text</p>
+            <p className={styles.shortcutLine}><strong>Ctrl/⌘ + Shift + M</strong> — Move refined text to original</p>
+            <p className={styles.shortcutLine}><strong>Esc</strong> — Close sentence alternatives popover</p>
+          </details>
+        )}
+
+        {!focusMode && (
+          <details className={styles.shortcuts}>
+            <summary className={styles.shortcutsSummary}>Data & sync</summary>
+            <p className={styles.shortcutLine}><strong>Storage:</strong> Local-only (this browser). Drafts, settings, profiles, and recent instructions are saved locally.</p>
+            <p className={styles.shortcutLine}><strong>Cloud sync:</strong> Not configured (optional). The app works fully without an account.</p>
+            <p className={styles.shortcutLine}><strong>Privacy:</strong> Server transform mode is ephemeral by default; no text is stored in request logs.</p>
+            <button className={styles.ghost} type="button" onClick={purgeLocalData}>Purge local data</button>
+          </details>
+        )}
       </main>
 
-      <footer className={styles.footer}>
-        <p>Local-first. Deterministic edits only — no new facts added.</p>
-      </footer>
+      {!focusMode && (
+        <footer className={styles.footer}>
+          <p>Local-first. Deterministic edits only — no new facts added.</p>
+        </footer>
+      )}
     </div>
   );
 }

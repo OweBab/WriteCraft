@@ -66,6 +66,13 @@ api.get('/privacy', (_req, res) => {
   });
 });
 
+api.get('/sync/status', (_req, res) => {
+  res.json({
+    ok: true,
+    sync: { enabled: false, mode: 'local-only', provider: null, message: 'Cloud sync/auth database is not configured. App runs in local-first mode.' },
+  });
+});
+
 function wantsSSE(req) {
   const accept = (req.get('accept') || '').toLowerCase();
   return req.query.stream === '1' || accept.includes('text/event-stream');

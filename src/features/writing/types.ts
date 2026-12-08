@@ -38,6 +38,7 @@ export interface WritingControls {
   vocabulary: Vocabulary;
   sentenceStructure: SentenceStructure;
   length: LengthPreference;
+  targetWordCount: number | null;
   intensity: Intensity;
   removeFillers: boolean;
   fixSpacing: boolean;
@@ -77,6 +78,15 @@ export interface TextVersion {
   refined: string;
   note?: string;
   validation?: ValidationResult;
+}
+
+export interface WritingProfile {
+  id: string;
+  name: string;
+  controls: WritingControls;
+  builtIn?: boolean;
+  color?: string;
+  updatedAt: string;
 }
 
 export interface HistoryEntry {

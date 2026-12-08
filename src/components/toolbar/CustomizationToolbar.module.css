@@ -317,3 +317,17 @@
 .instructionInput { flex:1 1 320px; min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input); color:var(--text); font-size:var(--text-sm); }
 .instructionInput:focus { outline:none; border-color:var(--accent-border); }
 .recentSelect { padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:transparent; color:var(--text); font-size:var(--text-sm); min-width:160px; }
+.segmented { display:flex; gap:6px; flex-wrap:wrap; }
+.segment { flex:1 1 0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:transparent; color:var(--text-muted); font-size:0.76rem; cursor:pointer; }
+.segment:hover { color:var(--text); border-color:var(--border-strong); }
+.segmentActive { color:var(--text); border-color:var(--accent-border); background:var(--accent-muted); }
+.targetRow { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; }
+.targetInput { width:96px; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input); color:var(--text); font-size:0.76rem; }
+.profileBox { display:flex; flex-direction:column; gap:8px; min-width:260px; max-width:320px; }
+.profileRow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.profileSelect, .profileInput { padding:9px 10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input); color:var(--text); font-size:0.8rem; }
+.profileSelect { flex:1; min-width:0; }
+.profileInput { flex:1; min-width:0; }
+.miniAction { padding:7px 8px; border:1px solid var(--border); border-radius:8px; background:transparent; color:var(--text-muted); font-size:0.72rem; cursor:pointer; }
+.miniAction:hover { color:var(--text); border-color:var(--border-strong); }
+.profileBadge { font-size:0.72rem; color:#b45309; }

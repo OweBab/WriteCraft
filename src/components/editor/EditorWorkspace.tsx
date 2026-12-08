@@ -83,6 +83,8 @@ export function EditorWorkspace() {
   const validation = useWritingStore((s) => s.validation);
   const notes = useWritingStore((s) => s.notes);
   const error = useWritingStore((s) => s.error);
+  const history = useWritingStore((s) => s.history);
+  const restoreHistoryEntry = useWritingStore((s) => s.restoreHistoryEntry);
 
   const [leftWidth, setLeftWidth] = useState(50);
   const [syncScroll, setSyncScroll] = useState(false);
@@ -98,12 +100,20 @@ export function EditorWorkspace() {
   const [altIndex, setAltIndex] = useState(0);
   const [compareMode, setCompareMode] = useState(false);
   const [diffDecisions, setDiffDecisions] = useState<Record<number, 'accept' | 'reject'>>({});
+  const [showHistory, setShowHistory] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const leftRef = useRef<HTMLTextAreaElement | null>(null);
   const rightRef = useRef<HTMLTextAreaElement | null>(null);
   const scrollingRef = useRef<'left' | 'right' | null>(null);
   const toastTimer = useRef<number | null>(null);
+  const origUndo = useRef<string[]>([]);
+  const origRedo = useRef<string[]>([]);
+  const refUndo = useRef<string[]>([]);
+  const refRedo = useRef<string[]>([]);
+  const lastOrig = useRef(originalText);
+  const lastRef = useRef(refinedText);
+  const skipTrack = useRef(false);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 980px)');
@@ -147,6 +157,27 @@ export function EditorWorkspace() {
     setUndoRefined(refinedText);
     setRefinedText('');
     showToast('Refined cleared');
+  };
+
+  const undo = (pane: 'original' | 'refined') => {
+    const stack = pane === 'original' ? origUndo : refUndo;
+    const redo = pane === 'original' ? origRedo : refRedo;
+    const current = pane === 'original' ? originalText : refinedText;
+    const prev = stack.current.pop();
+    if (prev === undefined) return;
+    redo.current.push(current);
+    skipTrack.current = true;
+    if (pane === 'original') setOriginalText(prev); else setRefinedText(prev);
+  };
+  const redo = (pane: 'original' | 'refined') => {
+    const stack = pane === 'original' ? origUndo : refUndo;
+    const redoStack = pane === 'original' ? origRedo : refRedo;
+    const current = pane === 'original' ? originalText : refinedText;
+    const next = redoStack.current.pop();
+    if (next === undefined) return;
+    stack.current.push(current);
+    skipTrack.current = true;
+    if (pane === 'original') setOriginalText(next); else setRefinedText(next);
   };
 
   const moveRefinedToLeft = useCallback(() => {
@@ -343,6 +374,25 @@ export function EditorWorkspace() {
 
   useEffect(() => { setDiffDecisions({}); }, [originalText, refinedText]);
 
+  useEffect(() => {
+    if (skipTrack.current) { lastOrig.current = originalText; return; }
+    if (originalText !== lastOrig.current) {
+      origUndo.current.push(lastOrig.current);
+      if (origUndo.current.length > 50) origUndo.current.shift();
+      origRedo.current = [];
+      lastOrig.current = originalText;
+    }
+  }, [originalText]);
+  useEffect(() => {
+    if (skipTrack.current) { lastRef.current = refinedText; skipTrack.current = false; return; }
+    if (refinedText !== lastRef.current) {
+      refUndo.current.push(lastRef.current);
+      if (refUndo.current.length > 50) refUndo.current.shift();
+      refRedo.current = [];
+      lastRef.current = refinedText;
+    }
+  }, [refinedText]);
+
   const setDecision = (idx: number, decision: 'accept' | 'reject') => setDiffDecisions((d) => ({ ...d, [idx]: decision }));
   const acceptAll = () => setDiffDecisions(Object.fromEntries(changeIndexes.map((i) => [i, 'accept'])));
   const rejectAll = () => setDiffDecisions(Object.fromEntries(changeIndexes.map((i) => [i, 'reject'])));
@@ -458,6 +508,8 @@ export function EditorWorkspace() {
               onKeyUp={() => captureSelection('original')}
               footerActions={
                 <div className={styles.footerActions}>
+                  <button type="button" className={styles.textBtn} onClick={() => undo('original')}>Undo</button>
+                  <button type="button" className={styles.textBtn} onClick={() => redo('original')}>Redo</button>
                   <button type="button" className={styles.textBtn} onClick={() => void copyText(originalText, 'Original')}>Copy</button>
                   <button type="button" className={styles.textBtn} onClick={clearOriginal}>Clear</button>
                   {undoOriginal !== null && (
@@ -530,6 +582,16 @@ export function EditorWorkspace() {
               onKeyUp={() => captureSelection('refined')}
               footerActions={
                 <div className={styles.footerActions}>
+                  <span className={styles.deltaBadge}>{(() => {
+                    const a = originalText.trim() ? originalText.trim().split(/\s+/).length : 0;
+                    const b = refinedText.trim() ? refinedText.trim().split(/\s+/).length : 0;
+                    const d = b - a;
+                    const pct = a === 0 ? 0 : Math.round((d / a) * 100);
+                    const sign = d > 0 ? '+' : '';
+                    return `${sign}${pct}% · ${b} words`;
+                  })()}</span>
+                  <button type="button" className={styles.textBtn} onClick={() => undo('refined')}>Undo</button>
+                  <button type="button" className={styles.textBtn} onClick={() => redo('refined')}>Redo</button>
                   <button type="button" className={styles.textBtn} onClick={() => void copyText(refinedText, 'Refined')}>Copy</button>
                   <button type="button" className={styles.textBtn} onClick={moveRefinedToLeft}>Move to left</button>
                   <button type="button" className={styles.textBtn} onClick={clearRefined}>Clear</button>
@@ -579,6 +641,28 @@ export function EditorWorkspace() {
       <div className={styles.compareBar}>
         <p className={styles.compareNote}>{error ?? diff}</p>
         <p className={styles.shortcutHint}>Shortcuts: Ctrl/⌘+Enter refine · Ctrl/⌘+Shift+C copy · Ctrl/⌘+Shift+M move to left</p>
+      </div>
+
+      <div className={styles.historyDrawer}>
+        <div className={styles.notesHead}>
+          <h2 className={styles.notesTitle}>Transformation history</h2>
+          <button type="button" className={styles.textBtn} onClick={() => setShowHistory((v) => !v)}>{showHistory ? 'Hide' : 'Show'}</button>
+        </div>
+        {showHistory && (
+          history.length === 0 ? <p className={styles.muted}>No transformations yet.</p> : (
+            <ul className={styles.historyList}>
+              {history.map((h) => (
+                <li key={h.id} className={styles.historyItem}>
+                  <div>
+                    <p className={styles.historyMeta}>{new Date(h.createdAt).toLocaleString()} · {h.controls.style} / {h.controls.tone} · {h.controls.intensity}</p>
+                    <p className={styles.historyPreview}>{h.refined.slice(0, 140)}{h.refined.length > 140 ? '…' : ''}</p>
+                  </div>
+                  <button type="button" className={styles.ghostBtn} onClick={() => restoreHistoryEntry(h.id)}>Restore</button>
+                </li>
+              ))}
+            </ul>
+          )
+        )}
       </div>
 
       <div className={styles.notes}>

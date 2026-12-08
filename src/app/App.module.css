@@ -132,3 +132,6 @@
     flex: 1;
   }
 }
+.shortcuts { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+.shortcutsSummary { cursor: pointer; font-size: var(--text-sm); color: var(--text-muted); font-weight: 600; }
+.shortcutLine { margin: 8px 0 0; font-size: var(--text-sm); color: var(--text-soft); }

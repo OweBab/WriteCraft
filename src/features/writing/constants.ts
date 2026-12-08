@@ -7,6 +7,7 @@ export const DEFAULT_CONTROLS: WritingControls = {
   vocabulary: 'standard',
   sentenceStructure: 'balanced',
   length: 'maintain',
+  targetWordCount: null,
   intensity: 'polish',
   removeFillers: true,
   fixSpacing: true,
@@ -213,9 +214,9 @@ export const STRUCTURE_OPTIONS = [
 ] as const;
 
 export const LENGTH_OPTIONS = [
-  { value: 'concise', label: 'Concise', description: 'About 25% shorter.', example: 'Trim to the essentials.', tooltip: 'Concise: target ~25% shorter while keeping core facts.' },
-  { value: 'maintain', label: 'Maintain', description: 'Keep similar length.', example: 'No major size change.', tooltip: 'Maintain similar length: preserve the original scope and size.' },
-  { value: 'expanded', label: 'Expanded', description: 'About 25% longer.', example: 'Add room for clarity.', tooltip: 'Expanded: target ~25% longer (local mode avoids adding new facts).' },
+  { value: 'concise', label: 'Shorter', description: 'About 20–35% shorter.', example: 'Trim to the essentials.', tooltip: 'Shorter: reduce length by roughly 20–35% while preserving core facts.' },
+  { value: 'maintain', label: 'Same length', description: 'Keep similar length.', example: 'No major size change.', tooltip: 'Same length: preserve the original scope and word count.' },
+  { value: 'expanded', label: 'Longer', description: 'About 20–35% longer.', example: 'Add room for clarity.', tooltip: 'Longer: expand by roughly 20–35% without adding invented facts.' },
 ] as const;
 
 export const INTENSITY_OPTIONS = [
@@ -223,4 +224,10 @@ export const INTENSITY_OPTIONS = [
   { value: 'polish', label: 'Polish', description: 'Light phrasing improvements.', example: 'Smoother, still yours.', tooltip: 'Polish: light phrasing improvements while keeping original wording intact.' },
   { value: 'rewrite', label: 'Rewrite', description: 'Restructure for flow and impact.', example: 'Stronger delivery.', tooltip: 'Rewrite: substantial restructuring for flow and impact.' },
   { value: 'reimagine', label: 'Reimagine', description: 'Full stylistic overhaul.', example: 'New expression, same meaning.', tooltip: 'Reimagine: complete stylistic overhaul within the bounds of original meaning.' },
+] as const;
+
+export const BUILT_IN_PROFILES = [
+  { id: 'builtin-academic-essay', name: 'Academic Essay', color: '#2563eb', controls: { ...DEFAULT_CONTROLS, style: 'academic', tone: 'neutral', vocabulary: 'advanced', sentenceStructure: 'balanced', length: 'maintain', intensity: 'polish' } },
+  { id: 'builtin-executive-summary', name: 'Executive Summary', color: '#0f766e', controls: { ...DEFAULT_CONTROLS, style: 'business', tone: 'confident', vocabulary: 'standard', sentenceStructure: 'short', length: 'concise', intensity: 'rewrite' } },
+  { id: 'builtin-casual-email', name: 'Casual Email', color: '#ea580c', controls: { ...DEFAULT_CONTROLS, style: 'casual', tone: 'friendly', vocabulary: 'standard', sentenceStructure: 'balanced', length: 'maintain', intensity: 'polish' } },
 ] as const;

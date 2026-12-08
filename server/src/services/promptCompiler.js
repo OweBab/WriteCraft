@@ -99,9 +99,9 @@ const STRUCTURE_RULES = {
 };
 
 const LENGTH_RULES = {
-  concise: 'Length target: Concise (about 25% shorter). Trim redundancy and compress wording while keeping all core facts.',
-  maintain: 'Length target: Maintain similar length (roughly within +/-10% of source).',
-  expanded: 'Length target: Expanded (about 25% longer). Add clarity and explanation ONLY by unpacking meaning already present in the source; do not add new facts.',
+  concise: 'Length target: Shorter (about 20–35% shorter). Eliminate filler, consolidate redundant clauses, tighten syntax, and preserve every core argument and data point.',
+  maintain: 'Length target: Same length (close parity, roughly within +/-10% of source). Ideal for fixed-layout constraints.',
+  expanded: 'Length target: Longer (about 20–35% longer). Enrich transitions, clarify implicit reasoning, and unpack dense statements naturally without hollow fluff or invented facts.',
 };
 
 const INTENSITY_RULES = {
@@ -148,6 +148,7 @@ function asArray(value) {
 }
 
 function normalizeControls(controls = {}) {
+  const n = Number(controls.targetWordCount);
   return {
     style: typeof controls.style === 'string' ? controls.style : 'conversational',
     tone: typeof controls.tone === 'string' ? controls.tone : 'neutral',
@@ -155,6 +156,7 @@ function normalizeControls(controls = {}) {
     vocabulary: typeof controls.vocabulary === 'string' ? controls.vocabulary : 'standard',
     sentenceStructure: typeof controls.sentenceStructure === 'string' ? controls.sentenceStructure : 'balanced',
     length: typeof controls.length === 'string' ? controls.length : 'maintain',
+    targetWordCount: Number.isFinite(n) && n > 0 ? Math.min(5000, Math.round(n)) : null,
     intensity: typeof controls.intensity === 'string' ? controls.intensity : 'polish',
     customInstructions: typeof controls.customInstructions === 'string' ? controls.customInstructions.slice(0, 500) : '',
   };
@@ -219,6 +221,9 @@ export function compileTransformPrompt(input = {}) {
   }
   if (controls.length === 'expanded') {
     systemLines.push('- Expansion must come only from clarifying existing meaning; never fabricate details.');
+  }
+  if (controls.targetWordCount) {
+    systemLines.push(`- Target word count: approximately ${controls.targetWordCount} words (stay within +/-10% when possible while preserving meaning).`);
   }
 
   const custom = controls.customInstructions.trim();
