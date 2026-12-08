@@ -23,7 +23,23 @@ function validateTransformBody(body) {
   if (controls !== undefined && (typeof controls !== 'object' || controls === null || Array.isArray(controls))) {
     throw badRequest('`controls` must be an object when provided.');
   }
+  if (controls && controls.customInstructions !== undefined && typeof controls.customInstructions !== 'string') {
+    throw badRequest('`controls.customInstructions` must be a string when provided.');
+  }
+  if (controls && typeof controls.customInstructions === 'string' && controls.customInstructions.length > 500) {
+    throw badRequest('`controls.customInstructions` is too long (max 500 characters).');
+  }
   return { text, controls: controls || {} };
+}
+
+function safeCompiled(compiled) {
+  if (!compiled) return undefined;
+  return {
+    version: compiled.version,
+    controls: compiled.controls,
+    systemPrompt: compiled.systemPrompt,
+    outputSchema: compiled.outputSchema,
+  };
 }
 
 api.get('/health', (_req, res) => {
@@ -63,6 +79,7 @@ api.post('/transform', async (req, res, next) => {
         notes: result.notes || [],
         provider: result.provider,
       },
+      compiled: safeCompiled(result.compiled),
       privacy: { mode: privacyPolicy.mode, stored: false, trainedOn: false },
       meta: { latencyMs: Date.now() - started },
     };
@@ -73,13 +90,14 @@ api.post('/transform', async (req, res, next) => {
       inputChars: input.text.length,
       outputChars: (result.refined || '').length,
       latencyMs: payload.meta.latencyMs,
+      promptVersion: result.compiled?.version,
     });
 
     const wantsStream = req.query.stream === '1' || (req.get('accept') || '').includes('application/x-ndjson');
     if (wantsStream) {
       res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
       res.setHeader('Transfer-Encoding', 'chunked');
-      res.write(JSON.stringify({ type: 'meta', requestId: req.requestId, privacy: payload.privacy }) + '\n');
+      res.write(JSON.stringify({ type: 'meta', requestId: req.requestId, privacy: payload.privacy, compiled: payload.compiled }) + '\n');
       res.write(JSON.stringify({ type: 'result', result: payload.result, meta: payload.meta }) + '\n');
       res.end();
       return;
@@ -95,17 +113,19 @@ api.post('/alternatives', async (req, res, next) => {
   try {
     const input = validateTransformBody(req.body);
     const started = Date.now();
-    const alternatives = await alternativesWithProvider(input);
+    const out = await alternativesWithProvider(input);
     logger.info('alternatives.complete', {
       requestId: req.requestId,
-      count: alternatives.length,
+      count: out.alternatives.length,
       inputChars: input.text.length,
       latencyMs: Date.now() - started,
+      promptVersion: out.compiled?.version,
     });
     res.json({
       ok: true,
       requestId: req.requestId,
-      alternatives,
+      alternatives: out.alternatives,
+      compiled: safeCompiled(out.compiled),
       privacy: { mode: privacyPolicy.mode, stored: false, trainedOn: false },
     });
   } catch (err) {

@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { compileTransformPrompt, extractDelimitedText } from './promptCompiler.js';
 
 /**
  * Provider abstraction. External API keys stay server-side.
@@ -52,7 +53,6 @@ function localTransform({ text, controls }) {
 function localAlternatives({ text, controls }) {
   const base = localTransform({ text, controls }).refined;
   const variants = [base];
-  // Safe deterministic alternatives (no new facts): minor punctuation/format variants.
   if (base.endsWith('.')) variants.push(base.slice(0, -1));
   const compact = base.replace(/\n\n+/g, '\n').trim();
   if (compact && compact !== base) variants.push(compact);
@@ -64,9 +64,11 @@ function localAlternatives({ text, controls }) {
 }
 
 export async function transformWithProvider(input) {
+  const compiled = compileTransformPrompt(input);
   const provider = config.aiProvider;
 
   // Placeholder for real providers - keys remain server-side only.
+  // The compiled prompt is the single source of truth for model behavior.
   if (provider === 'openai') {
     if (!config.openAiApiKey) {
       const err = new Error('OPENAI_API_KEY is not configured on the server.');
@@ -74,7 +76,9 @@ export async function transformWithProvider(input) {
       err.code = 'PROVIDER_NOT_CONFIGURED';
       throw err;
     }
-    // Intentionally not calling external API in this foundation step.
+    // Adapter placeholder: would send compiled.systemPrompt + compiled.userPrompt
+    // and parse with extractDelimitedText().
+    void extractDelimitedText;
     const err = new Error('OpenAI provider adapter is not enabled in this build.');
     err.status = 501;
     err.code = 'PROVIDER_NOT_IMPLEMENTED';
@@ -94,13 +98,11 @@ export async function transformWithProvider(input) {
     throw err;
   }
 
-  return localTransform(input);
+  const result = localTransform({ ...input, controls: compiled.controls });
+  return { ...result, compiled };
 }
 
 export async function alternativesWithProvider(input) {
-  if (config.aiProvider !== 'local') {
-    // Fall back safely to local alternatives when external provider is not wired.
-    // This keeps endpoint functional without exposing keys or making unsafe calls.
-  }
-  return localAlternatives(input);
+  const compiled = compileTransformPrompt(input);
+  return { alternatives: localAlternatives({ ...input, controls: compiled.controls }), compiled };
 }
