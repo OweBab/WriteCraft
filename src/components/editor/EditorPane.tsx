@@ -12,6 +12,9 @@ interface EditorPaneProps {
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   onScroll?: () => void;
   onPaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
+  onSelect?: () => void;
+  onKeyUp?: () => void;
+  onMouseUp?: () => void;
   footerActions?: ReactNode;
 }
 
@@ -26,6 +29,9 @@ export function EditorPane({
   textareaRef,
   onScroll,
   onPaste,
+  onSelect,
+  onKeyUp,
+  onMouseUp,
   footerActions,
 }: EditorPaneProps) {
   return (
@@ -46,6 +52,9 @@ export function EditorPane({
         onChange={(e) => onChange(e.target.value)}
         onScroll={onScroll}
         onPaste={onPaste}
+        onSelect={onSelect}
+        onKeyUp={onKeyUp}
+        onMouseUp={onMouseUp}
         spellCheck={true}
       />
       {footerActions && <div className={styles.footer}>{footerActions}</div>}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  CUSTOM_INSTRUCTION_CHIPS,
   DEFAULT_CONTROLS,
   INTENSITY_OPTIONS,
   LENGTH_OPTIONS,
@@ -80,7 +81,9 @@ export function CustomizationToolbar() {
   const runTransform = useWritingStore((s) => s.runTransform);
   const isTransforming = useWritingStore((s) => s.isTransforming);
   const isGeneratingVariations = useWritingStore((s) => s.isGeneratingVariations);
+  const recentInstructions = useWritingStore((s) => s.recentInstructions);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showInstructions, setShowInstructions] = useState(false);
 
   const set = <K extends keyof WritingControls>(key: K, value: WritingControls[K]) => updateControl(key, value);
   const hasCustom = isNonDefault(controls);
@@ -148,6 +151,56 @@ export function CustomizationToolbar() {
           onChange={(v) => set('intensity', v)}
           isCustom={controls.intensity !== DEFAULT_CONTROLS.intensity}
         />
+      </div>
+
+      <div className={styles.instructionsBlock}>
+        <div className={styles.instructionsHead}>
+          <button
+            type="button"
+            className={styles.advancedToggle}
+            aria-expanded={showInstructions}
+            aria-controls="custom-instructions"
+            onClick={() => setShowInstructions((v) => !v)}
+          >
+            {showInstructions ? 'Hide custom instructions' : 'Custom instructions'}
+          </button>
+          {controls.customInstructions.trim() && <span className={styles.instructionActive}>Instruction active</span>}
+        </div>
+
+        {showInstructions && (
+          <div id="custom-instructions" className={styles.instructionsBody}>
+            <p className={styles.instructionHint}>Add a plain-language directive. It will be applied with your selected style/tone while meaning-preservation guardrails stay enforced.</p>
+            <div className={styles.chips}>
+              {CUSTOM_INSTRUCTION_CHIPS.map((chip) => (
+                <button key={chip} type="button" className={styles.chip} onClick={() => set('customInstructions', chip)}>
+                  {chip}
+                </button>
+              ))}
+            </div>
+            <div className={styles.instructionRow}>
+              <input
+                className={styles.instructionInput}
+                type="text"
+                value={controls.customInstructions}
+                onChange={(e) => set('customInstructions', e.target.value.slice(0, 500))}
+                placeholder='e.g. "Replace passive verbs with active ones"'
+                maxLength={500}
+                aria-label="Custom instructions"
+              />
+              {recentInstructions.length > 0 && (
+                <select
+                  className={styles.recentSelect}
+                  value=""
+                  onChange={(e) => { if (e.target.value) set('customInstructions', e.target.value); }}
+                  aria-label="Recent instructions"
+                >
+                  <option value="">Recent…</option>
+                  {recentInstructions.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className={styles.advancedRow}>

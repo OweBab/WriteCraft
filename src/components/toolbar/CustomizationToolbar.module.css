@@ -305,3 +305,15 @@
     margin-left: 0;
   }
 }
+.instructionsBlock { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.instructionsHead { display:flex; align-items:center; gap:10px; }
+.instructionActive { font-size: 0.72rem; color: var(--accent); font-weight: 600; }
+.instructionsBody { margin-top: 10px; display:flex; flex-direction:column; gap:10px; }
+.instructionHint { margin:0; font-size: 0.78rem; color: var(--text-soft); line-height:1.6; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { padding:6px 10px; border:1px solid var(--border); border-radius:999px; background:transparent; color:var(--text-muted); font-size:0.74rem; cursor:pointer; }
+.chip:hover { color:var(--text); border-color:var(--border-strong); background:var(--bg-subtle); }
+.instructionRow { display:flex; gap:10px; flex-wrap:wrap; }
+.instructionInput { flex:1 1 320px; min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input); color:var(--text); font-size:var(--text-sm); }
+.instructionInput:focus { outline:none; border-color:var(--accent-border); }
+.recentSelect { padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:transparent; color:var(--text); font-size:var(--text-sm); min-width:160px; }

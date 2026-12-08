@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { config, privacyPolicy } from '../config.js';
-import { alternativesWithProvider, transformWithProvider } from '../services/aiProvider.js';
+import { alternativesWithProvider, sentenceAlternativesWithProvider, transformWithProvider } from '../services/aiProvider.js';
 import { logger } from '../lib/logger.js';
 
 export const api = Router();
@@ -189,3 +189,25 @@ async function handleVariations(req, res, next) {
 
 api.post('/alternatives', handleVariations);
 api.post('/transform/variations', handleVariations);
+
+api.post('/alternatives/sentence', async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const sentence = typeof body.sentence === 'string' ? body.sentence : (typeof body.text === 'string' ? body.text : '');
+    if (!sentence.trim()) throw badRequest('`sentence` is required.');
+    if (sentence.length > 1200) throw badRequest('`sentence` is too long.');
+    const contextBefore = typeof body.contextBefore === 'string' ? body.contextBefore.slice(0, 400) : '';
+    const contextAfter = typeof body.contextAfter === 'string' ? body.contextAfter.slice(0, 400) : '';
+    const controls = (body.controls && typeof body.controls === 'object') ? body.controls : {};
+    const out = await sentenceAlternativesWithProvider({ sentence, contextBefore, contextAfter, controls });
+    res.json({
+      ok: true,
+      requestId: req.requestId,
+      alternatives: out.alternatives,
+      compiled: safeCompiled(out.compiled),
+      privacy: { mode: privacyPolicy.mode, stored: false, trainedOn: false },
+    });
+  } catch (err) {
+    next(err);
+  }
+});

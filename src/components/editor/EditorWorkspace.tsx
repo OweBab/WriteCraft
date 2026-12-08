@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent as ReactClipboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useWritingStore } from '../../store/useWritingStore.ts';
 import { EditorPane } from './EditorPane.tsx';
+import { buildMergedText, diffWords, toChangeChunks } from '../../features/writing/diff.ts';
 import styles from './EditorWorkspace.module.css';
 
 function getMetrics(text: string) {
@@ -90,6 +91,13 @@ export function EditorWorkspace() {
   const [toast, setToast] = useState<string | null>(null);
   const [undoOriginal, setUndoOriginal] = useState<string | null>(null);
   const [undoRefined, setUndoRefined] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ pane: 'original' | 'refined'; start: number; end: number; text: string } | null>(null);
+  const [alts, setAlts] = useState<{ id: string; tag: string; refined: string }[]>([]);
+  const [altsLoading, setAltsLoading] = useState(false);
+  const [altsOpen, setAltsOpen] = useState(false);
+  const [altIndex, setAltIndex] = useState(0);
+  const [compareMode, setCompareMode] = useState(false);
+  const [diffDecisions, setDiffDecisions] = useState<Record<number, 'accept' | 'reject'>>({});
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const leftRef = useRef<HTMLTextAreaElement | null>(null);
@@ -147,6 +155,76 @@ export function EditorWorkspace() {
     setOriginalText(refinedText);
     showToast('Moved refined text to original');
   }, [originalText, refinedText, setOriginalText, showToast]);
+
+  const captureSelection = (pane: 'original' | 'refined') => {
+    const el = pane === 'original' ? leftRef.current : rightRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    const value = pane === 'original' ? originalText : refinedText;
+    const text = value.slice(start, end).trim();
+    if (text.length < 3) {
+      setSelection(null);
+      setAltsOpen(false);
+      setAlts([]);
+      return;
+    }
+    setSelection({ pane, start, end, text: value.slice(start, end) });
+    setAlts([]);
+    setAltIndex(0);
+    setAltsOpen(true);
+  };
+
+  const fetchAlternatives = async () => {
+    if (!selection) return;
+    setAltsLoading(true);
+    try {
+      const value = selection.pane === 'original' ? originalText : refinedText;
+      const contextBefore = value.slice(Math.max(0, selection.start - 180), selection.start);
+      const contextAfter = value.slice(selection.end, Math.min(value.length, selection.end + 180));
+      const res = await fetch('/api/alternatives/sentence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sentence: selection.text, contextBefore, contextAfter, controls: useWritingStore.getState().controls }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error?.message || 'Could not load alternatives.');
+      const items = (data?.alternatives || []).map((a: any) => ({ id: a.id, tag: a.tag, refined: a.refined }));
+      // local fallback if server empty
+      setAlts(items.length ? items : [{ id: 's1', tag: 'Original', refined: selection.text }]);
+      setAltIndex(0);
+    } catch {
+      // Local fallback
+      const base = selection.text.trim();
+      const altItems = [
+        { id: 's1', tag: 'Original', refined: base },
+        { id: 's2', tag: 'More direct', refined: base.replace(/\b(I think|maybe|perhaps)\b\s*/gi, '').replace(/\s{2,}/g, ' ').trim() },
+        { id: 's3', tag: 'Punchier', refined: base.replace(/\b(very|really|actually|just)\s+/gi, '').trim() },
+      ].filter((v, i, arr) => arr.findIndex(x => x.refined.toLowerCase() === v.refined.toLowerCase()) === i);
+      setAlts(altItems);
+      setAltIndex(0);
+    } finally {
+      setAltsLoading(false);
+    }
+  };
+
+  const applyAlternative = useCallback((altText: string) => {
+    if (!selection) return;
+    const pane = selection.pane;
+    const value = pane === 'original' ? originalText : refinedText;
+    const next = value.slice(0, selection.start) + altText + value.slice(selection.end);
+    if (pane === 'original') {
+      setUndoOriginal(originalText);
+      setOriginalText(next);
+    } else {
+      setUndoRefined(refinedText);
+      setRefinedText(next);
+    }
+    setSelection(null);
+    setAlts([]);
+    setAltsOpen(false);
+    showToast('Sentence replaced');
+  }, [selection, originalText, refinedText, setOriginalText, setRefinedText, showToast]);
 
   const diff = (() => {
     if (!originalText.trim() && !refinedText.trim()) return 'No changes yet.';
@@ -221,6 +299,17 @@ export function EditorWorkspace() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (altsOpen && alts.length > 0) {
+        const target = e.target as HTMLElement | null;
+        const typing = target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable);
+        if (e.key === 'Escape') { setAltsOpen(false); setAlts([]); setSelection(null); return; }
+        if (!typing) {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setAltIndex((i) => Math.min(alts.length - 1, i + 1)); return; }
+          if (e.key === 'ArrowUp') { e.preventDefault(); setAltIndex((i) => Math.max(0, i - 1)); return; }
+          if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); const a = alts[altIndex]; if (a) applyAlternative(a.refined); return; }
+        }
+      }
+
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
 
@@ -246,7 +335,18 @@ export function EditorWorkspace() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [originalText, refinedText, runTransform, moveRefinedToLeft, copyText]);
+  }, [originalText, refinedText, runTransform, moveRefinedToLeft, copyText, altsOpen, alts, altIndex, applyAlternative]);
+
+  const diffChunks = useMemo(() => toChangeChunks(diffWords(originalText, refinedText)), [originalText, refinedText]);
+  const changeIndexes = useMemo(() => diffChunks.map((c, i) => (c.kind === 'change' ? i : -1)).filter((i) => i >= 0), [diffChunks]);
+  const mergedCompareText = useMemo(() => buildMergedText(diffChunks, diffDecisions), [diffChunks, diffDecisions]);
+
+  useEffect(() => { setDiffDecisions({}); }, [originalText, refinedText]);
+
+  const setDecision = (idx: number, decision: 'accept' | 'reject') => setDiffDecisions((d) => ({ ...d, [idx]: decision }));
+  const acceptAll = () => setDiffDecisions(Object.fromEntries(changeIndexes.map((i) => [i, 'accept'])));
+  const rejectAll = () => setDiffDecisions(Object.fromEntries(changeIndexes.map((i) => [i, 'reject'])));
+  const applyMerged = () => { setRefinedText(mergedCompareText); setCompareMode(false); showToast('Comparison result applied'); };
 
   const showOriginal = !isNarrow || mobileView === 'original';
   const showRefined = !isNarrow || mobileView === 'refined';
@@ -280,6 +380,15 @@ export function EditorWorkspace() {
           <p className={styles.shortcutHint}>Ctrl/⌘ + Enter refine</p>
           <button
             type="button"
+            className={`${styles.ghostBtn} ${compareMode ? styles.ghostBtnActive : ''}`}
+            onClick={() => setCompareMode((v) => !v)}
+            aria-pressed={compareMode}
+            title="Compare original and refined text"
+          >
+            {compareMode ? 'Hide compare' : 'Compare'}
+          </button>
+          <button
+            type="button"
             className={styles.ghostBtn}
             onClick={() => void runVariations()}
             disabled={isTransforming || isGeneratingVariations}
@@ -293,6 +402,39 @@ export function EditorWorkspace() {
           </label>
         </div>
       </div>
+
+      {altsOpen && selection && (
+        <div className={styles.altPopover} role="dialog" aria-label="Sentence alternatives">
+          <div className={styles.altHead}>
+            <p className={styles.altTitle}>Sentence alternatives</p>
+            <button type="button" className={styles.textBtn} onClick={() => { setAltsOpen(false); setAlts([]); }}>Close</button>
+          </div>
+          <p className={styles.altSelection}>"{selection.text.slice(0, 140)}{selection.text.length > 140 ? '…' : ''}"</p>
+          <div className={styles.altActions}>
+            <button type="button" className={styles.ghostBtn} onClick={() => void fetchAlternatives()} disabled={altsLoading}>
+              {altsLoading ? 'Loading…' : (alts.length ? 'Refresh alternatives' : 'Show alternatives')}
+            </button>
+            {alts.length > 1 && <span className={styles.altHint}>Use ↑/↓ and Enter to apply</span>}
+          </div>
+          {alts.length > 0 && (
+            <ul className={styles.altList}>
+              {alts.map((a, i) => (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    className={`${styles.altItem} ${i === altIndex ? styles.altItemActive : ''}`}
+                    onMouseEnter={() => setAltIndex(i)}
+                    onClick={() => applyAlternative(a.refined)}
+                  >
+                    <span className={styles.altTag}>{a.tag}</span>
+                    <span className={styles.altText}>{a.refined}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div
         ref={containerRef}
@@ -311,6 +453,9 @@ export function EditorWorkspace() {
               textareaRef={leftRef}
               onScroll={() => syncFrom('left')}
               onPaste={(e) => handlePaste(e, originalText, setOriginalText)}
+              onSelect={() => captureSelection('original')}
+              onMouseUp={() => captureSelection('original')}
+              onKeyUp={() => captureSelection('original')}
               footerActions={
                 <div className={styles.footerActions}>
                   <button type="button" className={styles.textBtn} onClick={() => void copyText(originalText, 'Original')}>Copy</button>
@@ -380,6 +525,9 @@ export function EditorWorkspace() {
               textareaRef={rightRef}
               onScroll={() => syncFrom('right')}
               onPaste={(e) => handlePaste(e, refinedText, setRefinedText)}
+              onSelect={() => captureSelection('refined')}
+              onMouseUp={() => captureSelection('refined')}
+              onKeyUp={() => captureSelection('refined')}
               footerActions={
                 <div className={styles.footerActions}>
                   <button type="button" className={styles.textBtn} onClick={() => void copyText(refinedText, 'Refined')}>Copy</button>
@@ -395,6 +543,38 @@ export function EditorWorkspace() {
           </div>
         )}
       </div>
+
+      {compareMode && (
+        <div className={styles.comparePanel}>
+          <div className={styles.comparePanelHead}>
+            <div>
+              <h2 className={styles.notesTitle}>Comparison mode</h2>
+              <p className={styles.notesSub}>Review changes between Original and Refined. Accept or reject each change.</p>
+            </div>
+            <div className={styles.compareActions}>
+              <button type="button" className={styles.textBtn} onClick={acceptAll}>Accept all</button>
+              <button type="button" className={styles.textBtn} onClick={rejectAll}>Reject remaining</button>
+              <button type="button" className={styles.ghostBtn} onClick={applyMerged}>Apply result</button>
+            </div>
+          </div>
+          <div className={styles.diffView} aria-label="Diff view">
+            {diffChunks.length === 0 ? <p className={styles.muted}>No text to compare.</p> : diffChunks.map((chunk, idx) => {
+              if (chunk.kind === 'equal') return <span key={idx}>{chunk.text}</span>;
+              const decision = diffDecisions[idx] ?? 'accept';
+              return (
+                <span key={idx} className={styles.changeWrap}>
+                  {chunk.del && <span className={`${styles.diffDel} ${decision === 'reject' ? styles.diffSelected : ''}`}>{chunk.del}</span>}
+                  {chunk.add && <span className={`${styles.diffAdd} ${decision === 'accept' ? styles.diffSelected : ''}`}>{chunk.add}</span>}
+                  <span className={styles.changeControls}>
+                    <button type="button" className={styles.miniBtn} onClick={() => setDecision(idx, 'accept')} aria-pressed={decision === 'accept'}>Accept</button>
+                    <button type="button" className={styles.miniBtn} onClick={() => setDecision(idx, 'reject')} aria-pressed={decision === 'reject'}>Reject</button>
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className={styles.compareBar}>
         <p className={styles.compareNote}>{error ?? diff}</p>

@@ -43,6 +43,7 @@ export interface WritingControls {
   fixSpacing: boolean;
   adjustContractions: boolean;
   flagPassiveVoice: boolean;
+  customInstructions: string;
 }
 
 export interface TransformRequest {

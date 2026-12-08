@@ -12,7 +12,17 @@ export const DEFAULT_CONTROLS: WritingControls = {
   fixSpacing: true,
   adjustContractions: false,
   flagPassiveVoice: true,
+  customInstructions: '',
 };
+
+export const CUSTOM_INSTRUCTION_CHIPS = [
+  'Replace passive verbs with active ones',
+  'Avoid corporate buzzwords',
+  'Tailor this for a non-technical executive',
+  'Keep all medical terminology intact',
+  'Make the opening sentence stronger',
+  'Use shorter paragraphs',
+] as const;
 
 export const STYLE_SAMPLE_SOURCE =
   'I wanted to reach out because I think we should maybe make some changes to the plan pretty soon.';

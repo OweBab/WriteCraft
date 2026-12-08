@@ -305,3 +305,52 @@ export async function alternativesWithProvider(input, { count = 3 } = {}) {
 
   return { alternatives: variants, compiled, meta: { count: variants.length } };
 }
+
+function capFirst(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function ensurePunct(s, original) {
+  const o = String(original).trim();
+  const end = o.match(/[.!?]$/)?.[0] || '';
+  let out = String(s).trim();
+  if (!out) return out;
+  if (end && !/[.!?]$/.test(out)) out += end;
+  if (o && /^[A-Z]/.test(o)) out = capFirst(out);
+  return out;
+}
+
+export async function sentenceAlternativesWithProvider(input) {
+  const { text, sentence, contextBefore = '', contextAfter = '', controls = {} } = input;
+  const src = String(sentence || text || '').trim();
+  if (!src) return { alternatives: [], compiled: compileTransformPrompt({ text: '', controls }) };
+  const compiled = compileTransformPrompt({ text: src, controls });
+
+  // Local deterministic sentence alternatives (safe). External model can replace later.
+  const base = localTransform({ text: src, controls: compiled.controls }).refined;
+  const direct = base.replace(/\b(I think|maybe|perhaps|kind of|sort of)\b\s*/gi, '').replace(/\s{2,}/g, ' ').trim();
+  const smoother = base.replace(/;\s*/g, ', ').replace(/\s{2,}/g, ' ').trim();
+  const formal = base
+    .replace(/\bcan't\b/g, 'cannot').replace(/\bwon't\b/g, 'will not').replace(/\bdon't\b/g, 'do not')
+    .replace(/\bI'm\b/g, 'I am').replace(/\bit's\b/g, 'it is').replace(/\bwe're\b/g, 'we are');
+  const punchier = direct.replace(/\b(very|really|actually|basically|just)\s+/gi, '').replace(/\b(in order to)\b/gi, 'to').trim();
+
+  const candidates = [
+    { tag: 'Balanced', text: base },
+    { tag: 'More direct', text: direct },
+    { tag: 'Smoother flow', text: smoother },
+    { tag: 'More formal', text: formal },
+    { tag: 'Punchier', text: punchier },
+  ];
+
+  const seen = new Set();
+  const alternatives = [];
+  for (const c of candidates) {
+    const cleaned = ensurePunct(stripConversationalArtifacts(c.text), src);
+    const key = cleaned.toLowerCase();
+    if (!cleaned || seen.has(key)) continue;
+    seen.add(key);
+    alternatives.push({ id: `s${alternatives.length + 1}`, tag: c.tag, refined: cleaned });
+    if (alternatives.length >= 5) break;
+  }
+  if (alternatives.length === 0) alternatives.push({ id: 's1', tag: 'Original', refined: src });
+
+  return { alternatives, compiled, context: { before: contextBefore, after: contextAfter } };
+}

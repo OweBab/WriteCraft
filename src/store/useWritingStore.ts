@@ -4,6 +4,7 @@ import type { HistoryEntry, TextVersion, TransformRequest, ValidationResult, Wri
 import { generateVariations, transformText } from '../services/api/transformService.ts';
 
 const CONTROLS_STORAGE_KEY = 'writecraft_controls_v1';
+const RECENT_INSTRUCTIONS_KEY = 'writecraft_recent_instructions_v1';
 
 function isOneOf<T extends string>(value: unknown, options: readonly { value?: T; id?: T }[]): value is T {
   return typeof value === 'string' && options.some((o) => (o.value ?? o.id) === value);
@@ -27,6 +28,8 @@ function loadControls(): WritingControls {
     if (typeof merged.fixSpacing !== 'boolean') merged.fixSpacing = DEFAULT_CONTROLS.fixSpacing;
     if (typeof merged.adjustContractions !== 'boolean') merged.adjustContractions = DEFAULT_CONTROLS.adjustContractions;
     if (typeof merged.flagPassiveVoice !== 'boolean') merged.flagPassiveVoice = DEFAULT_CONTROLS.flagPassiveVoice;
+    if (typeof merged.customInstructions !== 'string') merged.customInstructions = DEFAULT_CONTROLS.customInstructions;
+    merged.customInstructions = merged.customInstructions.slice(0, 500);
 
     return merged;
   } catch {
@@ -42,6 +45,21 @@ function saveControls(controls: WritingControls) {
   }
 }
 
+function loadRecentInstructions(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_INSTRUCTIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && x.trim()).slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentInstructions(items: string[]) {
+  try { localStorage.setItem(RECENT_INSTRUCTIONS_KEY, JSON.stringify(items.slice(0, 6))); } catch {}
+}
+
 interface WritingState {
   originalText: string;
   refinedText: string;
@@ -54,6 +72,7 @@ interface WritingState {
   versions: TextVersion[];
   activeVersionId: string | null;
   validation: ValidationResult | null;
+  recentInstructions: string[];
 
   setOriginalText: (value: string) => void;
   setRefinedText: (value: string) => void;
@@ -62,6 +81,7 @@ interface WritingState {
   runTransform: () => Promise<void>;
   runVariations: () => Promise<void>;
   setActiveVersion: (id: string) => void;
+  rememberInstruction: (value: string) => void;
   useRefinedAsOriginal: () => void;
   clearAll: () => void;
 }
@@ -82,6 +102,7 @@ export const useWritingStore = create<WritingState>((set, get) => ({
   versions: [],
   activeVersionId: null,
   validation: null,
+  recentInstructions: loadRecentInstructions(),
 
   setOriginalText: (value) => set({ originalText: value }),
   setRefinedText: (value) => {
@@ -108,13 +129,24 @@ export const useWritingStore = create<WritingState>((set, get) => ({
     set({ controls: DEFAULT_CONTROLS });
   },
 
+  rememberInstruction: (value: string) => {
+    const clean = value.trim().slice(0, 500);
+    if (!clean) return;
+    set((state) => {
+      const next = [clean, ...state.recentInstructions.filter((x) => x !== clean)].slice(0, 6);
+      saveRecentInstructions(next);
+      return { recentInstructions: next };
+    });
+  },
+
   runTransform: async () => {
-    const { originalText, controls } = get();
+    const { originalText, controls, rememberInstruction } = get();
     if (!originalText.trim()) {
       set({ error: 'Add some text in the original panel first.', notes: [] });
       return;
     }
 
+    if (controls.customInstructions.trim()) rememberInstruction(controls.customInstructions);
     set({ isTransforming: true, error: null, notes: [], validation: null, versions: [], activeVersionId: null, refinedText: '' });
 
     const request: TransformRequest = { text: originalText, controls };
@@ -154,11 +186,12 @@ export const useWritingStore = create<WritingState>((set, get) => ({
   },
 
   runVariations: async () => {
-    const { originalText, controls } = get();
+    const { originalText, controls, rememberInstruction } = get();
     if (!originalText.trim()) {
       set({ error: 'Add some text in the original panel first.', notes: [] });
       return;
     }
+    if (controls.customInstructions.trim()) rememberInstruction(controls.customInstructions);
     set({ isGeneratingVariations: true, error: null, validation: null });
     try {
       const result = await generateVariations({ text: originalText, controls }, 3);
