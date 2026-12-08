@@ -135,3 +135,5 @@
 .shortcuts { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
 .shortcutsSummary { cursor: pointer; font-size: var(--text-sm); color: var(--text-muted); font-weight: 600; }
 .shortcutLine { margin: 8px 0 0; font-size: var(--text-sm); color: var(--text-soft); }
+.skipLink { position:absolute; left:-9999px; top:auto; width:1px; height:1px; overflow:hidden; }
+.skipLink:focus { position:static; width:auto; height:auto; padding:8px; background:var(--bg-elevated); color:var(--text); border:1px solid var(--accent-border); border-radius:8px; }

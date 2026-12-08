@@ -694,6 +694,9 @@ export function EditorWorkspace() {
         </p>
       </div>
 
+      <div className={styles.srOnly} aria-live="polite" aria-atomic="true">
+        {isTransforming ? 'Refining text…' : isGeneratingVariations ? 'Generating variations…' : ''}
+      </div>
       {toast && <div className={styles.toast} role="status" aria-live="polite">{toast}</div>}
     </section>
   );

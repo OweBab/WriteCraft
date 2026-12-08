@@ -59,3 +59,19 @@ The current transform engine is intentionally deterministic and local so the app
 ## License
 
 MIT (see [LICENSE](LICENSE)).
+
+## Server API (Steps 10-14)
+- Run locally: `cd server && npm install && npm run dev` (http://localhost:8787)
+- Frontend dev proxies `/api` to the server (`npm run dev`).
+- Endpoints: `GET /api/health`, `GET /api/privacy`, `GET /api/sync/status`, `POST /api/transform` (SSE stream with `?stream=1`), `POST /api/transform/variations`, `POST /api/alternatives/sentence`.
+- AI provider keys are server-side only (`server/.env`), never exposed to client bundles.
+- Default provider is `local` (deterministic, no external calls). OpenAI-compatible adapter is available via env config.
+
+## Quality checks
+- Frontend: `npm run typecheck` / `npm run build`
+- Server: `npm --prefix server run check` / `npm --prefix server run eval`
+
+## Deployment notes
+- Frontend: static Vite build (`dist/`) suitable for CDN/GitHub Pages.
+- Backend: containerize with `server/Dockerfile` or run Node behind a load balancer; set env vars from `server/.env.example`.
+- Privacy: requests are processed ephemerally by server default (no text stored in logs). Cloud sync/auth is optional and not configured by default.

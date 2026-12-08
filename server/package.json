@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch --env-file=.env src/index.js",
     "start": "node --env-file=.env src/index.js",
-    "check": "node --check src/index.js"
+    "check": "node --check src/index.js && node --check src/services/promptCompiler.js && node --check src/services/aiProvider.js",
+    "eval": "node scripts/eval.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

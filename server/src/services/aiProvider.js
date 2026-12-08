@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { compileTransformPrompt, extractDelimitedText } from './promptCompiler.js';
 import { stripConversationalArtifacts, validateOutput } from './guardrails.js';
@@ -13,6 +14,21 @@ function normalizeText(text) {
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+const responseCache = new Map();
+const CACHE_MAX = 100;
+function cacheKey(input, compiled) {
+  const payload = JSON.stringify({ t: input.text, c: compiled.controls, v: compiled.version, p: config.aiProvider });
+  return crypto.createHash('sha256').update(payload).digest('hex');
+}
+function cacheGet(key) { return responseCache.get(key) || null; }
+function cacheSet(key, value) {
+  if (responseCache.size >= CACHE_MAX) {
+    const first = responseCache.keys().next().value;
+    if (first) responseCache.delete(first);
+  }
+  responseCache.set(key, value);
 }
 
 function estimateTokens(text = '') {
@@ -219,6 +235,12 @@ export async function transformWithProvider(input, { onDelta } = {}) {
   const provider = config.aiProvider;
   const budget = computeTokenBudget({ text: input.text, controls: compiled.controls });
   const sampling = computeSampling(compiled.controls);
+  const key = cacheKey(input, compiled);
+  const cached = cacheGet(key);
+  if (cached) {
+    if (onDelta) onDelta(cached.refined, cached.refined);
+    return { ...cached, meta: { ...(cached.meta || {}), cached: true } };
+  }
 
   try {
     if (provider === 'openai') {
@@ -228,7 +250,7 @@ export async function transformWithProvider(input, { onDelta } = {}) {
       }
       const out = await transformOpenAIStream({ compiled, input, onDelta });
       const processed = postProcess({ source: input.text, refined: out.text, controls: compiled.controls });
-      return {
+      const result = {
         refined: processed.refined,
         notes: ['External model output post-processed for source fidelity.'],
         provider: 'openai',
@@ -236,6 +258,8 @@ export async function transformWithProvider(input, { onDelta } = {}) {
         validation: processed.validation,
         meta: { budget: out.budget || budget, sampling: out.sampling || sampling },
       };
+      cacheSet(key, result);
+      return result;
     }
 
     if (provider === 'anthropic') {
@@ -257,13 +281,15 @@ export async function transformWithProvider(input, { onDelta } = {}) {
       }
     }
     const processed = postProcess({ source: input.text, refined: result.refined, controls: compiled.controls });
-    return {
+    const finalResult = {
       ...result,
       refined: processed.refined,
       compiled,
       validation: processed.validation,
       meta: { budget, sampling },
     };
+    cacheSet(key, finalResult);
+    return finalResult;
   } catch (err) {
     if (err?.code && err?.status) throw err;
     const norm = normalizeProviderError(err, err?.status);

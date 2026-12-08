@@ -47,6 +47,7 @@ export function App() {
 
   return (
     <div className={styles.app}>
+      <a className={styles.skipLink} href="#main">Skip to workspace</a>
       <header className={styles.topbar}>
         <div>
           <p className={styles.brand}>WriteCraft</p>
@@ -68,7 +69,7 @@ export function App() {
         </div>
       </header>
 
-      <main className={styles.main}>
+      <main id="main" className={styles.main}>
         {!focusMode && (
           <section className={styles.intro}>
             <p className={styles.eyebrow}>Writing workspace</p>
@@ -106,7 +107,7 @@ export function App() {
 
       {!focusMode && (
         <footer className={styles.footer}>
-          <p>Local-first. Deterministic edits only — no new facts added.</p>
+          <p>Local-first by default. Your drafts stay in your browser. Server transforms (when enabled) are ephemeral and not used for model training. No new facts added.</p>
         </footer>
       )}
     </div>
